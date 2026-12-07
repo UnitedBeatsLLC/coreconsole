@@ -1,6 +1,6 @@
 {
   "name": "aicrm",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3007",
@@ -39,7 +39,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.3.4",
+    "eslint-config-next": "^15.5.27",
     "prisma": "^7.9.1",
     "tailwindcss": "^4",
     "tsx": "^4.19.0",
