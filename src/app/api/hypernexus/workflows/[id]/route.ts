@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 export async function PATCH(
   request: NextRequest,
@@ -16,12 +17,15 @@ export async function PATCH(
   try {
     // Tenant-scoped lookup (Workflows are tenant rows now; brokerageId left
     // the model in the schema split).
-    const b = await prisma.brokerage.findUnique({
-      where: { id: session.brokerageId! },
-      select: { tenantId: true },
-    });
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const existing = await prisma.workflow.findFirst({
-      where: { id, tenantId: b?.tenantId ?? '' },
+      where: { id, tenantId: tenantId },
       include: { triggers: true },
     });
 
@@ -108,12 +112,15 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    const b = await prisma.brokerage.findUnique({
-      where: { id: session.brokerageId! },
-      select: { tenantId: true },
-    });
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const existing = await prisma.workflow.findFirst({
-      where: { id, tenantId: b?.tenantId ?? '' },
+      where: { id, tenantId: tenantId },
     });
 
     if (!existing) {

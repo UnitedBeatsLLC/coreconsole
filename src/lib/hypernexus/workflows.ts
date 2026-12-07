@@ -279,9 +279,29 @@ export async function triggerWorkflows(
     where: { id: payload.brokerageId },
     select: { tenantId: true },
   });
+  // Fail closed: with no resolvable tenant there is nothing to trigger. The old
+  // `?? ''` queried `tenantId: ''`, which matched orphaned rows written by the same
+  // fallback elsewhere — a workflow firing for the wrong brokerage.
+  if (!b?.tenantId) {
+    return { triggered: 0, results: [] };
+  }
+  // SAFETY: the double assertion `as unknown as WorkflowRecord[]` is sound because
+  // `WorkflowRecord` is a hand-rolled mirror of the Prisma `Workflow` row plus its
+  // `triggers`/`actions` relations, and the query below includes exactly those two
+  // relations. What TypeScript cannot verify is the SHAPE match: Prisma's generated
+  // relation types and its `JsonValue` config columns do not unify with this
+  // module's hand-declared `config: unknown`, so a single `as` is rejected and the
+  // double assertion is required to bridge the two declarations.
+  //
+  // Invariant relied on: every row returned by `findMany` with
+  // `include: { triggers: true, actions: true }` has exactly
+  // `{ id, name, triggers: [{type, config}], actions: [{type, config}] }`, and the
+  // consumers below read only those fields. If the Prisma schema changes either
+  // relation's shape, this assertion becomes a lie — update `WorkflowRecord` to
+  // match rather than widening the cast.
   const workflows = (await prisma.workflow.findMany({
     where: {
-      tenantId: b?.tenantId ?? '',
+      tenantId: b.tenantId,
       isActive: true,
       triggers: { some: { type: payload.event } },
     },

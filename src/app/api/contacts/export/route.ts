@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 function escapeCSV(value: string | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -22,12 +23,15 @@ export async function GET() {
     // Tenant scoping resolves session -> brokerage -> tenant. (The export
     // previously filtered `tenantId: session.brokerageId` — a cross-field mixup
     // that silently exported nothing, and read a pre-split contact shape.)
-    const b = await prisma.brokerage.findUnique({
-      where: { id: session.brokerageId },
-      select: { tenantId: true },
-    });
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const contacts = await prisma.contact.findMany({
-      where: { tenantId: b?.tenantId ?? '' },
+      where: { tenantId: tenantId },
       include: { leads: true, tags: { include: { tag: true } } },
       orderBy: { createdAt: 'desc' },
     });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 import { triggerWorkflows } from '@/lib/hypernexus/workflows';
 
 /**
@@ -33,12 +34,15 @@ export async function POST(request: NextRequest) {
 
     // Contact is tenant-scoped (brokerageId left the schema) — resolve the
     // session's tenant through its brokerage and scope by that.
-    const b = await prisma.brokerage.findUnique({
-      where: { id: session.brokerageId! },
-      select: { tenantId: true },
-    });
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const contact = await prisma.contact.findFirst({
-      where: { id: contactId, tenantId: b?.tenantId ?? '' },
+      where: { id: contactId, tenantId: tenantId },
       include: { leads: true }, // Contact -> Lead is one-to-many since the split
     });
 

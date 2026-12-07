@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 const CSV_HEADER_MAP: Record<string, string> = {
   'first name': 'firstName',
@@ -127,11 +128,12 @@ export async function POST(request: NextRequest) {
         // Import maps CSV rows onto the CURRENT schema (the old literal wrote
         // pre-split fields: brokerageId/phone2/address/notes/isLead/lead — all
         // gone; lead facts go to leads[], tags become ContactTag joins).
-        const b = await prisma.brokerage.findUnique({
-          where: { id: session.brokerageId! },
-          select: { tenantId: true },
-        });
-        const tid = b?.tenantId ?? '';
+        // Fail closed: an unresolvable tenant must abort the import, not write rows
+        // under an empty tenant string that no query can find again.
+        const tid = await sessionTenantId();
+        if (!tid) {
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
         let tagConnections = {};
         try {
           const names = JSON.parse(row['tags'] || '[]');

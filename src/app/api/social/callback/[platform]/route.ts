@@ -57,6 +57,19 @@ export async function GET(
     const existing = await prisma.socialAccount.findFirst({
       where: { agentId, platform },
     });
+    // Fail closed. This is a WRITE path: `tenantId: b?.tenantId ?? ''` used to create
+    // a SocialAccount under an empty tenant string, an orphan that the tenant-scoped
+    // queries in /api/social/* can never find again. An OAuth callback that cannot
+    // resolve its tenant must not persist anything — it reports the failure and
+    // sends the user back instead.
+    if (!b?.tenantId) {
+      return NextResponse.redirect(
+        new URL(
+          `/?socialError=${encodeURIComponent(`Could not resolve a tenant for this account (${platform}); nothing was saved`)}`,
+          request.url
+        )
+      );
+    }
     const data = {
       agentId,
       platform,
@@ -67,7 +80,7 @@ export async function GET(
       await prisma.socialAccount.update({ where: { id: existing.id }, data });
     } else {
       await prisma.socialAccount.create({
-        data: { ...data, tenantId: b?.tenantId ?? '' },
+        data: { ...data, tenantId: b.tenantId },
       });
     }
 
