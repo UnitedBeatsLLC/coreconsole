@@ -3,6 +3,77 @@
 All notable changes to the AiCRM project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+> **Backfill note (2026-12-06):** 0.14.2 through 0.14.4 shipped before their changelog
+> entries were written. Reconstructed here from the commit messages and the
+> verification runs recorded at the time, so the log is complete rather than
+> quietly skipping three releases.
+
+## [0.14.4] — 2026-12-06
+
+### Fixed (build hardening)
+- **`next build` now type-checks and lints again.** Both were disabled via
+  `typescript.ignoreBuildErrors` + `eslint.ignoreDuringBuilds`, justified by
+  "prisma/seed.ts has type mismatches against the schema". That no longer holds:
+  `tsc --noEmit` is clean across the whole project including seed.ts. With the gate
+  off, a type error went straight to production and the first anyone heard about it
+  was a runtime failure. Verified the checks genuinely run (build log shows
+  "Linting and checking validity of types ...", exit 0, 60 routes).
+
+### Fixed (MCP surface)
+- **`serverInfo.version` reported `0.4.0` to every MCP client** while the project was
+  on 0.14.x — the version string was hardcoded in application logic, exactly the
+  thing the versioning standard forbids. It is now read from `VERSION.md`, with a
+  fallback chain that survives `output: standalone` (which does **not** copy
+  `VERSION.md` into the deploy artifact — `package.json` is copied and kept in
+  lockstep, so it is the correct second choice).
+  Verified live: `initialize` now returns `{name: 'hypernexus-crm', version: '0.14.4'}`.
+
+### Verified — MCP tool sweep
+Exercised every tool through `tools/call` against the running server:
+- 12 tools listed; `initialize`, `tools/list`, `tools/call` all return correct
+  JSON-RPC 2.0 shapes.
+- `get_contact` returns a clean `-32000` error for both a non-existent UUID and a
+  malformed id (`not-a-uuid`) — no crash, no silent empty result.
+- `list_contacts`, `list_properties`, `list_tasks`, `summarize_brokerage` return
+  real data (5 contacts, 5 properties, 5 leads, 1 hot).
+- `search_contacts` verified **working, not broken**: substring + case-insensitive +
+  email + prefix all match. An empty result for `"demo"` was correct — no contact
+  has that name. Checked before reporting it as a bug.
+
+## [0.14.3] — 2026-12-06
+
+### Fixed (P0 — security)
+- **`b?.tenantId ?? ''` fail-open fallbacks removed** from 7 sites. Wrong in both
+  directions: write paths created rows under `tenantId: ''` (orphans no query can
+  find), and read paths queried `tenantId: ''` which *matches* those orphans — so a
+  workflow could fire for the wrong brokerage. The two halves cancel into plausible
+  behaviour, which is the worst failure mode.
+  Sites: `contacts/import`, `contacts/export`, `communications`,
+  `hypernexus/workflows/[id]` (×2), `lib/hypernexus/workflows`, and
+  `social/callback` (which was **writing** an orphan `SocialAccount`; it now
+  persists nothing and says why).
+- Tenant resolution consolidated onto `sessionTenantId()`; the inline
+  `prisma.brokerage.findUnique(...)` dance is gone from those files.
+- Documented the invariant behind `as unknown as WorkflowRecord[]` — what TypeScript
+  cannot verify, and exactly what schema change would make the assertion a lie.
+
+## [0.14.2] — 2026-12-06
+
+### Fixed (functional)
+- **`/contacts/<nonexistent-id>` threw 7 uncaught exceptions and rendered a white
+  page.** The SWR fetcher (`fetch(url).then(r => r.json())`) handed the 404 body
+  `{"error":"Contact not found"}` to the component AS IF it were a ContactDetail,
+  so the avatar's `data.firstName[0]` threw
+  `TypeError: Cannot read properties of undefined (reading '0')`.
+  Found only by the new **authenticated** sweep — the unauthenticated audit could
+  never reach it. Fix: fetcher throws on non-2xx, explicit not-found state, and
+  loading/not-found are now separate branches.
+
+### Added
+- **`scripts/qa-audit.mjs --login email:password`** — same sweep with a real session
+  cookie, exercising the data path rather than just the gate. GET-only plus the
+  login call, so nothing is created or changed.
+
 ## [0.14.1] — 2026-12-06
 
 ### Fixed (P0 — security)

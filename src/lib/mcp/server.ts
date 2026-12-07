@@ -8,13 +8,52 @@
  * Protocol: JSON-RPC 2.0 over HTTP POST (see https://modelcontextprotocol.io)
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import prisma from '@/lib/db/prisma';
 import { searchTools } from '@/lib/hypernexus/tools';
 import { swarmStart, swarmDebate, swarmConsensus } from '@/lib/hypernexus/swarm';
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const SERVER_NAME = 'hypernexus-crm';
-export const SERVER_VERSION = '0.4.0';
+
+/**
+ * Server version, sourced from VERSION.md — the project's single source of truth
+ * for the version string. This used to be hardcoded as `SERVER_VERSION = '0.4.0'`
+ * while the project was on 0.14.x: the build number in application logic had
+ * drifted ten releases behind, and it is reported to every MCP client in the
+ * `initialize` response, so external agents were being told a version that never
+ * changed no matter what shipped.
+ *
+ * FALLBACK CHAIN, and why: `next build` with `output: 'standalone'` does NOT copy
+ * VERSION.md into `.next/standalone/`, so a bare read would throw in exactly the
+ * deployment we care about. package.json IS copied, and we keep its `version`
+ * field in lockstep with VERSION.md (enforced by the release commit), so it is the
+ * correct second choice. The final literal is a deliberate last resort: a version
+ * string is telemetry, never control flow, so answering "unknown" is strictly
+ * better than crashing an MCP handshake.
+ */
+function readServerVersion(): string {
+  const candidates = [
+    // 1. VERSION.md (authoritative) — resolved from the project root.
+    () => readFileSync(join(process.cwd(), 'VERSION.md'), 'utf8').trim(),
+    // 2. package.json — present in standalone output, kept in sync.
+    () => JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).version,
+    // 3. In standalone, cwd is the standalone dir; walk to the app root if present.
+    () => readFileSync(join(process.cwd(), '..', 'VERSION.md'), 'utf8').trim(),
+  ];
+  for (const read of candidates) {
+    try {
+      const v = read();
+      if (typeof v === 'string' && v.length > 0 && v.length < 32) return v;
+    } catch {
+      // try the next candidate — a missing file is expected, not exceptional
+    }
+  }
+  return 'unknown';
+}
+
+export const SERVER_VERSION = readServerVersion();
 
 export interface MCPToolDefinition {
   name: string;
