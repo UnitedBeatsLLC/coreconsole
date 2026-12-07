@@ -41,13 +41,13 @@
       "id": "4",
       "subject": "Documentation governance + version bump",
       "description": "Reconcile VERSION.md (0.13.1) vs VERSION (0.13.0) vs package.json. HANDOFF.md is badly stale (claims v0.4.0 / 2026-08-12 while repo is at 0.13.1 with Dec 2026 demo work). Refresh ROADMAP.md/TODO.md from actual code state. Update CHANGELOG.md. Commit + push with explicit version in message.",
-      "status": "in_progress",
+      "status": "completed",
       "activeForm": "Governing docs and bumping version",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608494976,
-      "updatedAt": 1796611536586
+      "updatedAt": 1796611639495
     },
     {
       "id": "5",
@@ -65,13 +65,13 @@
       "id": "6",
       "subject": "Coordinate secondary audit with Muse.ai side chat",
       "description": "Use Edge CDP to drive the Muse.ai thread tab (3F0D6054, muse.ai/thread/8f3e8782...) to run an independent site/tool sweep and return verbatim telemetry. Verify thread context before posting. Cross-check discrepancies vs local findings.",
-      "status": "pending",
+      "status": "completed",
       "activeForm": "Coordinating with Muse.ai",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608495091,
-      "updatedAt": 1796608495091
+      "updatedAt": 1796612298817
     }
   ]
 }
