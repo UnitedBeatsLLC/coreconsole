@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 import { triggerWorkflows, TRIGGER_EVENTS } from '@/lib/hypernexus/workflows';
 
 export async function GET() {
@@ -9,9 +10,17 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // BUGFIX: `where: { tenantId: session.brokerageId }` compared a Tenant.id column
+  // against a Brokerage.id value — different id spaces, so this returned nothing and
+  // the workflow list looked permanently empty. See src/lib/auth/tenant.ts.
+  const tenantId = await sessionTenantId();
+  if (!tenantId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
     const workflows = await prisma.workflow.findMany({
-      where: { tenantId: session.brokerageId },
+      where: { tenantId },
       include: { triggers: true, actions: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -59,13 +68,15 @@ export async function POST(request: NextRequest) {
     // frontend; storage uses the split relations — WorkflowTrigger.config holds
     // the condition JSON, WorkflowAction rows hold the flat action fields
     // ({type, ...fields} on the wire -> {type, config: fields} in the rows).
-    const b = await prisma.brokerage.findUnique({
-      where: { id: session.brokerageId! },
-      select: { tenantId: true },
-    });
+    // Fail closed rather than writing a workflow under an empty tenant string
+    // (the old `b?.tenantId ?? ''` silently created orphans no query could find).
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const workflow = await prisma.workflow.create({
       data: {
-        tenantId: b?.tenantId ?? '',
+        tenantId,
         name,
         description: description || null,
         isActive: status ? status === 'active' : true,

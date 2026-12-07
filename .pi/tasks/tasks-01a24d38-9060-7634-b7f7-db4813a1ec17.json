@@ -1,77 +1,17 @@
 {
-  "nextId": 7,
+  "nextId": 8,
   "tasks": [
     {
-      "id": "1",
-      "subject": "Restore AiCRM service on :3010 (P0 — currently down)",
-      "description": "curl to localhost:3010/aicrm returns 000; netstat shows nothing listening on 3010 while Edge has two live tabs pointed there. Build coreconsole and start it on 3010 (basePath /aicrm), throttled to below-normal priority per directive. Verify HTTP 200 + hydration. Do NOT touch port 3000 (realestatecrm, reserved).",
-      "status": "completed",
-      "activeForm": "Restoring AiCRM service on :3010",
+      "id": "7",
+      "subject": "P0: fix cross-tenant IDOR — derive tenant from session, not client input",
+      "description": "API routes (/api/workflows, /api/funnels, /api/social/oauth, /api/social/posts, and any others) accept a client-supplied tenantId in query or body, letting any authenticated user read/write another tenant's data. Extract the correct session->brokerageId->tenantId chain from src/app/api/contacts/route.ts into a shared helper and apply it consistently. Reject mismatched client tenantId with 403.",
+      "status": "in_progress",
+      "activeForm": "Closing the cross-tenant IDOR",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
-      "createdAt": 1796608494827,
-      "updatedAt": 1796609771292
-    },
-    {
-      "id": "2",
-      "subject": "Repo sync + feature-branch reconciliation",
-      "description": "git fetch --all --tags in coreconsole, sync with origin main, reconcile remote feature branches (jules-* etc.) forward into main and reverse-merge main back into any surviving branches. Check parent workspace submodule state for coreconsole.",
-      "status": "completed",
-      "activeForm": "Syncing repo and reconciling branches",
-      "metadata": {},
-      "blocks": [],
-      "blockedBy": [],
-      "createdAt": 1796608494852,
-      "updatedAt": 1796608611489
-    },
-    {
-      "id": "3",
-      "subject": "Rebuild + lint + test suite verification",
-      "description": "npm run build, npm run lint, npm test. Record route count, test count, failures. Fix real bugs surfaced.",
-      "status": "completed",
-      "activeForm": "Building and testing",
-      "metadata": {},
-      "blocks": [],
-      "blockedBy": [],
-      "createdAt": 1796608494932,
-      "updatedAt": 1796611311754
-    },
-    {
-      "id": "4",
-      "subject": "Documentation governance + version bump",
-      "description": "Reconcile VERSION.md (0.13.1) vs VERSION (0.13.0) vs package.json. HANDOFF.md is badly stale (claims v0.4.0 / 2026-08-12 while repo is at 0.13.1 with Dec 2026 demo work). Refresh ROADMAP.md/TODO.md from actual code state. Update CHANGELOG.md. Commit + push with explicit version in message.",
-      "status": "completed",
-      "activeForm": "Governing docs and bumping version",
-      "metadata": {},
-      "blocks": [],
-      "blockedBy": [],
-      "createdAt": 1796608494976,
-      "updatedAt": 1796611639495
-    },
-    {
-      "id": "5",
-      "subject": "Full route + console + network audit via Edge CDP :9222",
-      "description": "Enumerate routes from the app router, visit every one in a dedicated audit tab on Edge CDP :9222, attach Runtime/Log/Network/Page listeners, record console errors, uncaught exceptions, 4xx/5xx, hydration issues. Produce coverage matrix.",
-      "status": "completed",
-      "activeForm": "Auditing routes via Edge CDP",
-      "metadata": {},
-      "blocks": [],
-      "blockedBy": [],
-      "createdAt": 1796608495030,
-      "updatedAt": 1796611311767
-    },
-    {
-      "id": "6",
-      "subject": "Coordinate secondary audit with Muse.ai side chat",
-      "description": "Use Edge CDP to drive the Muse.ai thread tab (3F0D6054, muse.ai/thread/8f3e8782...) to run an independent site/tool sweep and return verbatim telemetry. Verify thread context before posting. Cross-check discrepancies vs local findings.",
-      "status": "completed",
-      "activeForm": "Coordinating with Muse.ai",
-      "metadata": {},
-      "blocks": [],
-      "blockedBy": [],
-      "createdAt": 1796608495091,
-      "updatedAt": 1796612298817
+      "createdAt": 1796612625590,
+      "updatedAt": 1796612788074
     }
   ]
 }

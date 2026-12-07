@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
+import { tenantForRequest, tenantErrorStatus } from "@/lib/auth/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -9,14 +10,25 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
-    const { tenantId, name, domain } = parsed;
+    const { tenantId: requestedTenant, name, domain } = parsed;
 
-    if (!tenantId || !name) {
+    if (!name) {
       return NextResponse.json(
-        { error: "tenantId and name are required" },
+        { error: "name is required" },
         { status: 400 }
       );
     }
+
+    // SECURITY: tenant comes from the session, not the request body — this used to
+    // create funnels in whichever tenant the caller named (cross-tenant write).
+    const auth = await tenantForRequest(requestedTenant);
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
+    }
+    const tenantId = auth.tenantId;
 
     const funnel = await prisma.funnel.create({
       data: {
@@ -54,11 +66,15 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId");
-
-    if (!tenantId) {
-      return NextResponse.json({ error: "tenantId is required" }, { status: 400 });
+    // SECURITY: was `searchParams.get("tenantId")` (cross-tenant read). Session-derived now.
+    const auth = await tenantForRequest(searchParams.get("tenantId"));
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
     }
+    const tenantId = auth.tenantId;
 
     const funnels = await prisma.funnel.findMany({
       where: { tenantId },
