@@ -77,5 +77,14 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|.*\\..*).*)'],
+  // `'/'` is listed FIRST and explicitly: the original single regex matcher
+  // (`/((?!_next/static|_next/image|.*\\..*).*)`) compiles to a pattern whose
+  // post-basePath segment is OPTIONAL, and Next.js does not apply it to the bare
+  // basePath root. Empirically verified against a running build: /aicrm/contacts,
+  // /aicrm/dashboard and even /aicrm/nonexistent-page all correctly 307'd to login,
+  // while /aicrm (exactly) returned 200 unauthenticated. Adding the literal root
+  // matcher is the surgical fix; the regex below continues to cover every other
+  // route. The body above still allowlists static assets and Next internals, so
+  // widening coverage here costs nothing.
+  matcher: ['/', '/((?!_next/static|_next/image|.*\\..*).*)'],
 };

@@ -53,13 +53,13 @@
       "id": "5",
       "subject": "Full route + console + network audit via Edge CDP :9222",
       "description": "Enumerate routes from the app router, visit every one in a dedicated audit tab on Edge CDP :9222, attach Runtime/Log/Network/Page listeners, record console errors, uncaught exceptions, 4xx/5xx, hydration issues. Produce coverage matrix.",
-      "status": "pending",
+      "status": "in_progress",
       "activeForm": "Auditing routes via Edge CDP",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608495030,
-      "updatedAt": 1796608495030
+      "updatedAt": 1796610142835
     },
     {
       "id": "6",
