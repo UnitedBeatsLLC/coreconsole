@@ -13,17 +13,29 @@
  * Usage:
  *   node scripts/qa-audit.mjs --base http://localhost:3010/aicrm [--cdp http://127.0.0.1:9222]
  *                             [--keep] [--json out.json]
+ *                             [--login email:password]
  *
  * Flags:
  *   --base   Base URL INCLUDING basePath (required), e.g. http://localhost:3010/aicrm
  *   --cdp    CDP HTTP endpoint (default http://127.0.0.1:9222)
  *   --keep   Leave the audit tab open instead of closing it
  *   --json   Write the full machine-readable result to a file
+ *   --login  Authenticate as this user first and sweep WITH the session cookie.
+ *            Format `email:password`. Flips the expectation: protected routes
+ *            should now return 200, and a 401 on one becomes a finding.
  *
- * DELIBERATE SAFETY POSTURE: every mutation is either a GET or an authenticated
- * endpoint hit WITHOUT credentials. We assert the auth guard rejects it (401/403/
- * redirect) rather than creating test records. Nothing is written to the database,
- * so there is nothing to clean up and no risk of touching real production data.
+ * WHY --login EXISTS: the unauthenticated sweep proves the gate holds, which is
+ * necessary but not sufficient — it never exercises a component with real data
+ * flowing. A CRUD path can be correctly guarded and still be broken. Running the
+ * same sweep authenticated is what closes that gap.
+ *
+ * DELIBERATE SAFETY POSTURE: the sweep is read-only. Authenticated mode performs
+ * only the login call plus GETs, so it reads the demo dataset without creating,
+ * changing or deleting anything — nothing to clean up, no risk to real data.
+ * Write paths are covered by unit tests instead of pointed at a live database.
+ *
+ * Unauthenticated mode additionally asserts the guard: protected endpoints are
+ * called WITHOUT credentials and a 200 on one is reported as a security finding.
  */
 
 const args = process.argv.slice(2);
@@ -37,6 +49,11 @@ const BASE = arg("--base")?.replace(/\/+$/, "");
 const CDP = (arg("--cdp") || "http://127.0.0.1:9222").replace(/\/+$/, "");
 const KEEP = flag("--keep");
 const JSON_OUT = arg("--json");
+const LOGIN = arg("--login");
+
+// Set once login succeeds. Flips every expectation below from "must be guarded"
+// to "must actually work".
+let AUTHED = false;
 
 if (!BASE) {
   console.error("Usage: node scripts/qa-audit.mjs --base http://localhost:3010/aicrm [--cdp http://127.0.0.1:9222] [--keep] [--json out.json]");
@@ -286,13 +303,23 @@ async function auditApi(cdp, path, findings, expectProtected) {
   }
 
   const notes = [];
-  if (expectProtected && status === 200) {
-    notes.push("SECURITY: unauthenticated request returned 200 on a protected route");
+  if (AUTHED) {
+    // Authenticated sweep: these routes are SUPPOSED to answer 200 now. A 401 here
+    // means the session cookie did not reach the handler — a real functional bug,
+    // not a security pass.
+    if (expectProtected && (status === 401 || status === 403)) {
+      notes.push(`AUTH: authenticated request was rejected with ${status} — session not reaching the handler?`);
+    }
+  } else {
+    // Unauthenticated sweep: assert the gate holds.
+    if (expectProtected && status === 200) {
+      notes.push("SECURITY: unauthenticated request returned 200 on a protected route");
+    }
+    if (expectProtected && (status === 401 || status === 403 || status === 302 || status === 307)) {
+      /* correctly guarded */
+    }
   }
-  if (expectProtected && (status === 401 || status === 403 || status === 302 || status === 307)) {
-    /* correctly guarded */
-  }
-  if (!expectProtected && status >= 500) notes.push(`server error on public route: ${status}`);
+  if (status >= 500) notes.push(`server error on ${expectProtected ? "protected" : "public"} route: ${status}`);
   if (status === 0) notes.push("network failure: " + (err || bodyHead));
 
   findings.push({
@@ -323,6 +350,43 @@ async function main() {
   const findings = [];
   const started = Date.now();
 
+  // AUTHENTICATED MODE: log in from inside the page so the browser stores the
+  // session cookie for this origin. Everything after this — page sweep AND api
+  // sweep — then runs with the real session, exercising the data path rather than
+  // just the gate. `credentials:'same-origin'` on the later fetches picks it up.
+  if (LOGIN) {
+    const sep = LOGIN.indexOf(":");
+    const email = LOGIN.slice(0, sep);
+    const password = LOGIN.slice(sep + 1);
+    console.log("── LOGIN ───────────────────────────────────");
+    try {
+      // Navigate to the origin first so the cookie has somewhere to live.
+      await cdp.send("Page.enable");
+      await cdp.send("Page.navigate", { url: BASE + "/login" });
+      await sleep(1500);
+      const r = await cdp.send("Runtime.evaluate", {
+        expression: `fetch(${JSON.stringify(BASE + "/api/auth/login")},{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:${JSON.stringify(email)},password:${JSON.stringify(password)}})}).then(async r=>JSON.stringify({s:r.status,t:(await r.text()).slice(0,200)})).catch(e=>JSON.stringify({s:0,t:'ERR '+e.message}))`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const res = JSON.parse(r.result.value);
+      // Confirm the cookie actually landed rather than trusting the 200.
+      const me = await cdp.send("Runtime.evaluate", {
+        expression: `fetch(${JSON.stringify(BASE + "/api/auth/me")},{credentials:'same-origin'}).then(r=>r.status)`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      AUTHED = res.s === 200 && me.result.value === 200;
+      console.log(`login=${res.s}  me=${me.result.value}  -> ${AUTHED ? "AUTHENTICATED" : "NOT AUTHENTICATED"}`);
+      if (!AUTHED) {
+        console.log(`  ↳ falling back to unauthenticated sweep. body: ${res.t}`);
+      }
+    } catch (e) {
+      console.log(`  ↳ login failed (${e.message}); falling back to unauthenticated sweep`);
+    }
+    console.log("");
+  }
+
   console.log("── PAGE SWEEP ──────────────────────────────");
   for (const p of PAGES) {
     const r = await auditPage(cdp, p, findings);
@@ -333,14 +397,14 @@ async function main() {
     for (const n of r.notes) console.log(`     ↳ ${n}`);
   }
 
-  console.log("\n── API SWEEP (unauthenticated) ─────────────");
+  console.log(`\n── API SWEEP (${AUTHED ? "authenticated" : "unauthenticated"}) ─────────────`);
   for (const p of API_PROTECTED) await auditApi(cdp, p, findings, true);
   for (const p of API_PUBLIC) await auditApi(cdp, p, findings, false);
 
   // Re-print the API rows grouped so a mixed list stays readable.
   for (const f of findings.filter((f) => f.kind === "api")) {
-    const mark = f.notes.length ? "!!" : f.expectProtected && f.status === 200 ? "!!" : "ok";
-    const want = f.expectProtected ? "guarded" : "public";
+    const mark = f.notes.length ? "!!" : "ok";
+    const want = f.expectProtected ? (AUTHED ? "session" : "guarded") : "public";
     console.log(`${mark} ${String(f.status ?? "--").padStart(3)} ${want.padEnd(7)} ${f.path}`);
     for (const n of f.notes) console.log(`     ↳ ${n}`);
   }
@@ -358,15 +422,20 @@ async function main() {
   const exceptions = pages.flatMap((f) => f.exceptions.map((e) => ({ route: f.path, ...e })));
   const netProblems = pages.flatMap((f) => f.network.map((n) => ({ route: f.path, ...n })));
   const secFindings = apis.filter((a) => a.notes.some((n) => n.startsWith("SECURITY")));
+  // In authenticated mode the equivalent failure is a protected route rejecting a
+  // valid session — a functional bug rather than a security hole, but still a FAIL.
+  const authFindings = apis.filter((a) => a.notes.some((n) => n.startsWith("AUTH:")));
   const apiErrors = apis.filter((a) => a.status === 0 || a.status >= 500);
 
   console.log("\n══════════════ ROLL-UP ══════════════");
+  console.log(`Mode                 : ${AUTHED ? "AUTHENTICATED" : "unauthenticated"}`);
   console.log(`Pages visited        : ${pages.length}`);
   console.log(`API routes probed    : ${apis.length}`);
   console.log(`Console errors       : ${consoleErrors.length}`);
   console.log(`Uncaught exceptions  : ${exceptions.length}`);
   console.log(`Network problems     : ${netProblems.length}`);
   console.log(`Auth-guard findings  : ${secFindings.length}`);
+  console.log(`Session-reject finds : ${authFindings.length}`);
   console.log(`API server errors    : ${apiErrors.length}`);
   console.log(`Elapsed              : ${((Date.now() - started) / 1000).toFixed(1)}s`);
 
@@ -398,11 +467,19 @@ async function main() {
     console.log("\n── AUTH GUARD ──");
     for (const s of secFindings) console.log(`  ${s.path} -> ${s.status}`);
   }
+  if (authFindings.length) {
+    console.log("\n── SESSION REJECTED ──");
+    for (const s of authFindings) console.log(`  ${s.path} -> ${s.status}`);
+  }
 
   const verdict =
-    consoleErrors.length === 0 && exceptions.length === 0 && secFindings.length === 0 && apiErrors.length === 0
+    consoleErrors.length === 0 &&
+    exceptions.length === 0 &&
+    secFindings.length === 0 &&
+    authFindings.length === 0 &&
+    apiErrors.length === 0
       ? "PASS"
-      : secFindings.length || apiErrors.length
+      : secFindings.length || authFindings.length || apiErrors.length
         ? "FAIL"
         : "WARN";
   console.log(`\nVERDICT: ${verdict}`);
