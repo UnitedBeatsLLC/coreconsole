@@ -1,114 +1,129 @@
 # Project Structure Map
 
-> Last updated: 2026-08-12 | Version: 0.4.0
+> Last updated: 2026-12-06 | Version: 0.14.0
+> Counts below were measured from the working tree this session, not carried forward.
 
 ## Repository
+
 | Property | Value |
 |----------|-------|
-| **Remote URL** | `https://github.com/RealEstateCRMLLC/aicrm.git` |
+| **Remote URL** | `https://github.com/UnitedBeatsLLC/coreconsole.git` |
 | **Default Branch** | `main` |
-| **Upstream Fork** | None (standalone origin) |
-| **Framework** | Next.js 16 + TypeScript 5 + Tailwind CSS 4 |
-| **Dev URL** | `http://localhost:3001` (port 3000 is reserved for the original CRM) |
+| **Parent** | Submodule of `github.com/robertpelloni/workspace` (gitdir `../.git/modules/coreconsole`) |
+| **Framework** | Next.js 15.5.27 + TypeScript 5 + Tailwind CSS 4 |
+| **Base path** | `/aicrm` (prod AND dev — see `next.config.ts`) |
+| **Runtime URL** | `http://localhost:3010/aicrm` |
+| **Reserved** | Port **3000** belongs to the original RealEstateCRM — never bind or kill it |
+
+> **Correction (2026-12-06):** earlier revisions of this file recorded the remote as
+> `RealEstateCRMLLC/aicrm` and a dev port of `3001`/`3007`. The actual `origin` is
+> `UnitedBeatsLLC/coreconsole`, and the app is served on **3010**. `package.json`'s
+> `dev` script still says `-p 3007`; DEPLOY.md's `APP_URL` guidance says 3010. These
+> disagree and should be reconciled (tracked in TODO.md P2).
 
 ## Branch Inventory
-| Branch | HEAD Commit | Status |
-|--------|-------------|--------|
-| `main` | `75e835c` (merge) | **Active** — v0.4.0 full feature suite |
+
+| Branch | Status |
+|--------|--------|
+| `main` | **Active** — v0.14.0, in sync with `origin/main` (0 ahead / 0 behind) |
+| `origin/jules-3434254056450392757-d9850c0f` | Fully merged into `main` — 0 commits ahead, empty diff. Nothing left to reconcile. |
+
+No other remote branches carry unmerged work.
 
 ## Submodules
-- **None**
 
-## File Layout (v0.4.0)
+- **None** (this repo is itself a submodule of the parent workspace).
+
+## Measured Inventory (2026-12-06)
+
+| Artifact | Count | (STRUCTURE.md previously claimed) |
+|----------|-------|-----------------------------------|
+| React components | **33** | 8 |
+| API routes (`route.ts`) | **51** | 30 |
+| Pages (`page.tsx`) | **7** | — |
+| `src/lib` modules | **32** | 8 |
+| Prisma models | **38** | 17 |
+| Test files / tests | **7** / **50** | — / 42 |
+
+## File Layout (v0.14.0)
+
 ```
-aicrm/
-├── .env / .env.example          # Env config (DB, secrets, email, OAuth)
-├── .gitignore                   # Node/Next/Prisma hygiene
-├── AGENTS.md / CLAUDE.md        # AI/MCP architectural rules
-├── CHANGELOG.md / README.md     # History + vision
-├── ROADMAP.md / TODO.md         # Plan + action items
-├── STRUCTURE.md / HANDOFF.md    # This file + session log
-├── VERSION                      # 0.4.0
-├── package.json                 # Deps + scripts (db:, test, lint)
-├── vitest.config.mts            # Vitest config
+coreconsole/
+├── .env / .env.example          # Env config (DB, secrets, email, OAuth) — .env NOT tracked
+├── VERSION.md                   # ⭐ SINGLE SOURCE OF TRUTH for the version string
+├── VERSION                      # Mirror of VERSION.md
+├── package.json                 # Mirror of VERSION.md (version field)
+├── prisma.config.ts             # Prisma 7 datasource wiring (driver adapters)
+├── next.config.ts               # basePath /aicrm, output:standalone, turbopack root pin
+├── eslint.config.mjs            # ESLint 9 flat config via FlatCompat bridge
+├── vitest.config.mts
+├── scripts/
+│   ├── qa-audit.mjs             # ⭐ CDP route/console/network/auth-guard audit
+│   ├── demo-prewarm.mjs         # T-60 demo pre-flight (GO/NO-GO)
+│   ├── seed-demo.mjs            # Idempotent demo dataset reset
+│   └── demo-screenshots.mjs     # Headless capture for deck fallback
 ├── prisma/
-│   ├── schema.prisma            # 17-model multi-tenant schema
-│   ├── seed.ts                  # Demo data seeder
-│   └── migrations/              # SQL migrations
+│   ├── schema.prisma            # 38 models
+│   ├── seed.ts
+│   └── migrations/
 ├── src/
-│   ├── proxy.ts                 # Auth route protection (Next.js 16 proxy)
+│   ├── middleware.ts            # ⭐ JWT auth gate (src/middleware.ts, NOT proxy.ts)
+│   ├── instrumentation.client.ts# fetch basePath shim, loaded in root layout
 │   ├── app/
-│   │   ├── page.tsx             # Dashboard (10 tabs)
-│   │   ├── layout.tsx           # Root layout
-│   │   ├── globals.css
-│   │   ├── (auth)/
-│   │   │   ├── login/page.tsx
-│   │   │   ├── register/page.tsx
-│   │   │   ├── forgot-password/page.tsx
-│   │   │   └── reset-password/page.tsx
-│   │   ├── contacts/[id]/page.tsx   # Contact detail
-│   │   └── api/
-│   │       ├── auth/            # login, register, logout, me, verify-email, forgot/reset-password
-│   │       ├── contacts/        # CRUD + import + export
-│   │       ├── leads/[id]/      # Lead status/stage updates
-│   │       ├── tasks/           # CRUD + [id]
-│   │       ├── properties/      # CRUD + [id]
-│   │       ├── team/            # List/create + [id] + invite
-│   │       ├── pipelines/       # List/create + board (kanban)
-│   │       ├── campaigns/       # CRUD + [id]
-│   │       ├── hypernexus/      # NL command execution
-│   │       ├── social/          # List/connect/callback
-│   │       ├── router/          # HyperNexus tiered routing + LLM execution
-│   │       └── vault/           # API key CRUD (encrypted)
-│   ├── components/
-│   │   ├── ContactList.tsx      # Contacts CRUD + filters + CSV
-│   │   ├── PipelineBoard.tsx    # Kanban drag-and-drop
-│   │   ├── TaskManager.tsx      # Task CRUD + priorities
-│   │   ├── PropertyManager.tsx  # MLS listing cards
-│   │   ├── TeamManager.tsx      # Agents + invites + commission
-│   │   ├── CampaignManager.tsx  # Drip campaigns
-│   │   ├── HyperNexusConsole.tsx # NL command terminal
-│   │   └── ModelManager.tsx     # AI provider connections
+│   │   ├── page.tsx             # Root dashboard (5 managers) — see P1 tenant TODO
+│   │   ├── layout.tsx / globals.css
+│   │   ├── (auth)/              # login, register, forgot-password, reset-password
+│   │   ├── contacts/            # list + [id] detail
+│   │   └── api/                 # 51 route handlers
+│   ├── components/              # 33 components
 │   └── lib/
 │       ├── auth/                # jwt.ts, password.ts + tests
-│       ├── db/prisma.ts         # Prisma client (libsql/pg auto-select)
-│       ├── encryption.ts        # AES-256-GCM + test
-│       ├── rate-limit.ts        # In-memory rate limiter + test
-│       ├── mailer.ts            # Email abstraction
-│       ├── llm/providers.ts     # OpenAI/Anthropic/Gemini/DeepSeek/Qwen + test
-│       ├── hypernexus/engine.ts # NL command engine + test
-│       └── social/oauth.ts      # OAuth providers config
-└── .next/                       # Build output
+│       ├── db/prisma.ts         # driver adapter auto-select (libsql/pg)
+│       ├── encryption.ts        # AES-256-GCM vault crypto
+│       ├── rate-limit.ts        # in-memory limiter
+│       ├── mailer.ts / delivery/{resend,twilio}.ts
+│       ├── llm/providers.ts     # OpenAI/Anthropic/Gemini/DeepSeek/Qwen
+│       ├── hypernexus/          # engine, swarm, tools, workflows, client
+│       ├── mcp/server.ts        # MCP tool surface for external agents
+│       ├── agents/              # campaigns, contentCreator, enrichment, swarm-coordinator
+│       ├── ai/engine.ts / assistant.ts
+│       ├── inngest/             # client + campaign-scheduler, agent-scraper
+│       ├── social/oauth.ts
+│       └── listing-{providers,status,sync}.ts
+└── .next/                       # Build output (standalone server in .next/standalone)
 ```
 
+## API Surface (51 routes)
+
+- **Auth (7):** login, register, logout, me, verify-email, forgot-password, reset-password
+- **CRM (5):** contacts, contacts/[id], contacts/import, contacts/export, leads/[id]
+- **Ops (4):** tasks, tasks/[id], properties, properties/[id]
+- **Team (3):** team, team/[id], team/invite
+- **Pipeline (2):** pipelines, pipelines/board
+- **Marketing (3):** campaigns, campaigns/[id], funnels
+- **AI (8):** router, vault, secrets, secrets/[id], assistant, ai/engines, hypernexus, hypernexus/tools
+- **HyperNexus deep (5):** kernel, kernel/chat, kernel/memory, swarm, workflows, workflows/[id]
+- **Social (5):** social, social/connect, social/oauth, social/posts, social/callback/[platform]
+- **Integrations (4):** mcp, inngest, webhooks, webhooks/mls
+- **Other (2):** communications, help, listings/sync, workflows
+
 ## Architecture Notes
-- **Framework:** Next.js 16 App Router + React 19 + SWR for client data
+
+- **Framework:** Next.js App Router + React 19 + SWR for client data
 - **Database:** Prisma 7 + libsql (SQLite dev) / pg (PostgreSQL prod), auto-selected by `DATABASE_URL`
-- **Auth:** Custom JWT (jose) + bcrypt, proxy-based route protection, rate-limited
+- **Auth:** Custom JWT (jose) + bcrypt, gated in `src/middleware.ts`, rate-limited
 - **AI:** HyperNexus router (tiered routing + real LLM execution) + NL workflow engine
-- **Email:** Console in dev, provider pluggable (SMTP/Resend/SendGrid)
-- **Social:** OAuth framework for 5 platforms with encrypted token storage
-- **Testing:** Vitest — 42 tests (encryption, password, JWT, rate-limit, HyperNexus intents, LLM factory)
+- **Testing:** Vitest — 50 tests across 7 files (encryption, password, JWT, rate-limit,
+  HyperNexus intents, LLM factory, MCP server)
 
-## Database Schema (17 models)
-| Model | Purpose |
-|-------|---------|
-| User, Account, Session, VerificationToken | Authentication + invites/resets |
-| Brokerage, Team, Agent | Multi-tenant hierarchy |
-| Contact, Lead | Contacts & leads |
-| Pipeline, PipelineStage | Sales pipeline |
-| Property, PropertyImage | MLS listings |
-| Task, Activity, Communication | Activity tracking |
-| Campaign, CampaignStep | Drip campaigns |
-| SocialAccount | Social OAuth tokens |
-| ApiKey | Encrypted AI provider keys |
+## Security Posture (verified 2026-12-06)
 
-## API Surface (30 routes)
-- Auth: `/api/auth/login|register|logout|me|verify-email|forgot-password|reset-password`
-- CRM: `/api/contacts`, `/api/contacts/[id]`, `/api/contacts/import|export`, `/api/leads/[id]`
-- Ops: `/api/tasks`, `/api/tasks/[id]`, `/api/properties`, `/api/properties/[id]`
-- Team: `/api/team`, `/api/team/[id]`, `/api/team/invite`
-- Pipeline: `/api/pipelines`, `/api/pipelines/board`
-- Marketing: `/api/campaigns`, `/api/campaigns/[id]`
-- AI: `/api/router`, `/api/hypernexus`, `/api/vault`
-- Social: `/api/social`, `/api/social/connect`, `/api/social/callback/[platform]`
+Run `node scripts/qa-audit.mjs --base http://localhost:3010/aicrm` to reproduce.
+
+| Check | Result |
+|-------|--------|
+| Protected APIs reject unauthenticated callers | ✅ 21/21 return 401 |
+| Public auth routes reachable without a session | ✅ 405/400 as designed |
+| Page routes redirect to login when logged out | ✅ all, **including `/aicrm` root as of 0.14.0** |
+| Console errors on unauthenticated sweep | ✅ 0 |
+| Uncaught exceptions | ✅ 0 |

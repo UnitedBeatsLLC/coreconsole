@@ -3,6 +3,67 @@
 All notable changes to the AiCRM project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.14.0] — 2026-12-06
+
+### Fixed (P0 — service was down)
+- **AiCRM was not running at all.** `localhost:3010/aicrm` returned `000` while two
+  Edge tabs pointed at it. Root cause was environmental, not code: the working copy
+  had **no `node_modules`, no `.next` build, and no `.env`**. Restored by provisioning
+  `.env` from `.env.example` (fresh random secrets, `APP_URL` corrected to `:3010`),
+  installing deps, `prisma generate`, and rebuilding. Service verified live with all
+  `_next` chunks resolving `200`.
+
+### Fixed (P0 — network/toolchain)
+- **`npm install` failed with `ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION`.** Characterized
+  precisely rather than guessed: Node's OpenSSL offers TLS 1.3 and something in the
+  network path rejects it with a protocol-version alert; **TLS 1.2 works** (curl gets
+  `200`, `tls.connect` with `minVersion:maxVersion: TLSv1.2` succeeds, default fails).
+  Workaround is `NODE_OPTIONS=--tls-max-v1.2` for installs/builds on this box.
+
+### Fixed (P1 — lint was 100% broken)
+- **`npm run lint` crashed with `TypeError: nextVitals is not iterable`** before ESLint
+  read a single file. `eslint-config-next` (through 15.5.x) still publishes *legacy
+  eslintrc* modules that `module.exports` a `{ extends: [...] }` object, and
+  `eslint.config.mjs` spread them as flat-config arrays. Migrated to `FlatCompat`.
+  Also aligned version skew (`eslint-config-next` 15.3.4 vs `next` 15.5.27).
+  Result: `0 errors, 4 warnings` (all benign unused-var).
+
+### Fixed (P0 — security)
+- **`GET /aicrm` served the full dashboard shell to unauthenticated visitors.** Every
+  other protected route correctly redirected to login. The middleware matcher
+  `/((?!_next/static|_next/image|.*\..*).*)` compiles to a pattern whose post-basePath
+  segment is optional, and Next.js does not dispatch it for the bare basePath root.
+  Proven against a running build: `/aicrm/contacts`, `/aicrm/dashboard` and even
+  `/aicrm/nonexistent-page` all `307`'d, while `/aicrm` exactly returned `200`.
+  Fixed by adding the literal `'/'` matcher. No data was ever exposed (every API this
+  page calls returns `401` unauthenticated) — this closes the leaked shell.
+  Also disproved the obvious wrong answer: **not** the static Full Route Cache.
+  `export const dynamic = 'force-dynamic'` removed `x-nextjs-cache: HIT` but left the
+  `200` in place.
+
+### Added
+- **`scripts/qa-audit.mjs`** — self-contained CDP route/console/network audit. Attaches
+  to an already-running browser, opens its own tab (never disturbs the user's tabs),
+  sweeps every page + API route, and reports console errors, uncaught exceptions,
+  network failures and auth-guard gaps. Read-only by construction.
+- Audit result after the fixes: **PASS** — 7 pages, 27 API routes, 0 console errors,
+  0 uncaught exceptions, 0 auth-guard findings, 0 server errors.
+
+### Changed
+- **Version governance reconciled.** `VERSION.md`, `VERSION` and `package.json` had
+  drifted to `0.13.1` / `0.13.0` / `0.13.1`. `VERSION.md` is the single source of
+  truth; all three now read `0.14.0`.
+- **Docs brought back in line with the code.** `STRUCTURE.md` claimed 8 components,
+  30 API routes, 17 models and 42 tests; reality is **33 components, 51 API routes,
+  38 models, 50 tests**. `HANDOFF.md` still described v0.4.0 from 2026-08-12.
+
+### Known gaps (tracked in TODO.md)
+- `src/app/page.tsx` hardcodes `dummyTenantId = "tenant-123"` into the shipped
+  dashboard; it must come from the verified JWT (P1).
+- `next.config.ts` sets `typescript.ignoreBuildErrors` and `eslint.ignoreDuringBuilds`,
+  so `next build` does **not** type-check or lint. Currently clean (`tsc --noEmit` = 0
+  errors) but the build will silently ship type errors if any are introduced (P2).
+
 ## [0.13.1] — 2026-11-12
 
 ### Changed & Fixed

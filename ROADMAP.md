@@ -1,5 +1,31 @@
 # Long-Term Structural Roadmap
 
+> Last reconciled with the code: 2026-12-06 (v0.14.0). Items marked ✅ were verified
+> against a live build or a green test run, not carried forward from an older note.
+
+## Phase 0: Hardening & Trust (v0.14.x) — 🔄 IN PROGRESS
+
+Added after the 2026-12-06 audit found the service down, `npm install` failing,
+`npm run lint` broken, and the dashboard root publicly reachable.
+
+- [x] **Service restoration & reproducible bootstrap** — `.env` provisioning, deps,
+      `prisma generate`, verified build + live server on `:3010/aicrm`
+- [x] **Toolchain repair** — TLS 1.2 workaround for installs; ESLint 9 flat-config
+      migration (`FlatCompat` bridge)
+- [x] **Auth gate correctness** — closed unauthenticated access to the `/aicrm` root
+- [x] **Automated security/QA sweep** — `scripts/qa-audit.mjs` (routes + console +
+      network + auth guard), currently PASS
+- [ ] **Authenticated end-to-end sweep** — the audit proves the gate holds but not that
+      the 33 components / 51 API routes work with a real session and real data
+- [ ] **Tenant isolation from the session** — replace the hardcoded `tenant-123` in
+      `src/app/page.tsx` with the verified JWT claim (P1 correctness bug)
+- [ ] **Re-enable build validation** — turn off `typescript.ignoreBuildErrors` and
+      `eslint.ignoreDuringBuilds` once `prisma/seed.ts` is fixed or explicitly excluded
+- [ ] **CI pipeline** — lint + `tsc --noEmit` + test + build + `qa-audit.mjs` on every PR
+- [ ] **Single runtime contract** — reconcile the port/basePath story (`package.json`
+      dev says `3007`, DEPLOY.md says `3010`) and pick `next start` vs
+      `node .next/standalone/server.js` as the one blessed path
+
 ## Phase 1: Foundation (v0.1.x → v0.3.x) — ✅ COMPLETE
 - [x] Scaffold Next.js 16 app with TypeScript and Tailwind CSS
 - [x] Set up Prisma ORM
@@ -58,6 +84,21 @@
 - [ ] Enterprise SSO / SAML
 - [ ] PostgreSQL production deployment (adapter ready, needs hosted DB + `prisma migrate deploy`)
 - [ ] Redis-based rate limiting for multi-instance deployments
+
+### Structural refactors worth scheduling (from the 2026-12-06 code pass)
+- **Dashboard consolidation.** `src/app/page.tsx` mounts 5 managers while 33 components
+  exist; the rest are reachable only through scattered entry points. Rank by user value
+  and group the long tail into tabs so the highest-value capability is the easiest to
+  reach, and so a planned/backend feature is never missing its UI.
+- **Collapse the HyperNexus surface.** `hypernexus/`, `swarm`, `kernel`, `tools`, and
+  `workflows` are five overlapping entry points (`/api/hypernexus/*` is 6 routes).
+  One conceptual console with sub-panels would cut both the API and the UI surface.
+- **`src/lib/listing-{providers,status,sync}.ts` and `src/lib/delivery.ts` vs
+  `src/lib/delivery/`** — duplicate layering. Merge the file/module split so there is
+  one obvious home per concern.
+- **Port to a typed contract layer.** 51 API routes hand-roll request validation; a
+  single zod-based input layer would remove a whole class of silent no-ops and
+  malformed-input bugs before they reach the UI.
 
 ## Phase 6: Telephony & WebRTC Hooks
 - [ ] Implement database tables for telephony states, call logs, and transcriptions.

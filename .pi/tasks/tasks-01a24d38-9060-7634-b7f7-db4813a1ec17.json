@@ -29,37 +29,37 @@
       "id": "3",
       "subject": "Rebuild + lint + test suite verification",
       "description": "npm run build, npm run lint, npm test. Record route count, test count, failures. Fix real bugs surfaced.",
-      "status": "in_progress",
+      "status": "completed",
       "activeForm": "Building and testing",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608494932,
-      "updatedAt": 1796609864838
+      "updatedAt": 1796611311754
     },
     {
       "id": "4",
       "subject": "Documentation governance + version bump",
       "description": "Reconcile VERSION.md (0.13.1) vs VERSION (0.13.0) vs package.json. HANDOFF.md is badly stale (claims v0.4.0 / 2026-08-12 while repo is at 0.13.1 with Dec 2026 demo work). Refresh ROADMAP.md/TODO.md from actual code state. Update CHANGELOG.md. Commit + push with explicit version in message.",
-      "status": "pending",
+      "status": "in_progress",
       "activeForm": "Governing docs and bumping version",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608494976,
-      "updatedAt": 1796608494976
+      "updatedAt": 1796611536586
     },
     {
       "id": "5",
       "subject": "Full route + console + network audit via Edge CDP :9222",
       "description": "Enumerate routes from the app router, visit every one in a dedicated audit tab on Edge CDP :9222, attach Runtime/Log/Network/Page listeners, record console errors, uncaught exceptions, 4xx/5xx, hydration issues. Produce coverage matrix.",
-      "status": "in_progress",
+      "status": "completed",
       "activeForm": "Auditing routes via Edge CDP",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796608495030,
-      "updatedAt": 1796610142835
+      "updatedAt": 1796611311767
     },
     {
       "id": "6",
