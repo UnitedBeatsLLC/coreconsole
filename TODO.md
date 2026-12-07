@@ -1,33 +1,42 @@
 # Short-Term TODOs
 
-> Refreshed 2026-12-06 from the running build (v0.14.0), not from memory.
+> Refreshed 2026-12-06 from the running build (v0.14.1), not from memory.
 > Anything marked ✅ was verified this session against a live server or a green test run.
 
-## 🔴 P0 — Done This Session (v0.14.0)
+## 🔴 P0 — Done This Session
 
+### v0.14.1
+- [x] **Cross-tenant IDOR closed** — `/api/workflows`, `/api/funnels`,
+      `/api/social/oauth`, `/api/social/posts` took `tenantId` from query/body, so any
+      authenticated caller could read/write another brokerage's data. Now derived
+      from the verified session; a mismatched client tenant is `403`. Live-proven.
+- [x] **Wrong-id-space tenant lookups fixed** — `/api/campaigns` and
+      `/api/hypernexus/workflows` used `tenantId: session.brokerageId` (Tenant.id vs
+      Brokerage.id), so those lists were silently always empty and the write paths
+      created orphans. Both now use the shared resolver.
+- [x] **`src/lib/auth/tenant.ts`** — one canonical tenant-resolution path for every
+      route, plus 9 regression tests that assert *which* tenant gets selected.
+- [x] **Hardcoded `tenant-123` removed from `src/app/page.tsx`** (was P1) — resolved
+      server-side from the JWT now.
+
+### v0.14.0
 - [x] **Restore the service** — `:3010` was dead (no `node_modules`, no `.next`, no `.env`).
-      Rebuilt and verified live; all `_next` chunks resolve 200.
-- [x] **Fix `npm install`** — `ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION`. Node's OpenSSL
-      offers TLS 1.3 and the network path rejects it; TLS 1.2 works. Workaround:
-      `NODE_OPTIONS=--tls-max-v1.2`.
-- [x] **Fix `npm run lint`** — `TypeError: nextVitals is not iterable`. `eslint-config-next`
-      publishes legacy eslintrc modules; migrated `eslint.config.mjs` to `FlatCompat`.
-- [x] **Close unauthenticated access to `/aicrm`** — the dashboard root bypassed the
-      middleware gate (Next does not dispatch the regex matcher for the bare basePath
-      root). Fixed with an explicit `'/'` matcher.
+- [x] **Fix `npm install`** — `ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION`; TLS 1.2 workaround.
+- [x] **Fix `npm run lint`** — `TypeError: nextVitals is not iterable`; FlatCompat bridge.
+- [x] **Close unauthenticated access to `/aicrm`** — middleware matcher skipped the bare
+      basePath root. Fixed with an explicit `'/'` matcher.
 
 ## 🟠 P1 — Next Up
 
-- [ ] **Remove the hardcoded `dummyTenantId` from `src/app/page.tsx`.** It is
-      `"tenant-123"` and it reaches the shipped dashboard. Every child component
-      (`WorkflowManager`, `FunnelBuilder`, `SocialStudio`) scopes its queries by it, so
-      it must come from the verified JWT instead. This is a tenant-isolation correctness
-      bug, not just cosmetics — the auth guard is the only thing keeping it harmless.
-- [ ] **Verify the authenticated happy path end-to-end.** This session's audit is
-      deliberately unauthenticated (it asserts the guard). Log in with
-      `demo@aicrm.com` / `demo-password` and re-run `scripts/qa-audit.mjs` with a
-      session cookie so the 33 components and 51 API routes are exercised with data
-      flowing, not just gated.
+- [ ] **Verify the authenticated happy path end-to-end.** The audit is deliberately
+      unauthenticated (it asserts the guard). Log in with `demo@aicrm.com` /
+      `demo-password` and re-run `scripts/qa-audit.mjs` with a session cookie so the
+      33 components and 51 API routes are exercised with data flowing, not just gated.
+- [ ] **Consolidate the remaining per-route session plumbing.** `src/lib/auth/tenant.ts`
+      now covers tenant resolution, but ~35 route files still hand-roll
+      `getSession()` + brokerage lookups. One `requireSession()` helper would remove a
+      whole class of half-guarded handlers (see the pi-lens note that some routes use
+      `getSession` without a uniform guard pattern).
 - [ ] **Campaign scheduler** — `src/lib/inngest/functions/campaign-scheduler.ts` exists
       but the delivery providers are stubs. Needs a real send path before it is useful.
 - [ ] **SMS/Email delivery providers** — `src/lib/delivery/{resend,twilio}.ts` are
@@ -86,15 +95,16 @@
 - [x] **Rate limiting** (auth, router, HyperNexus)
 - [x] **PostgreSQL support** (adapter auto-select)
 
-## Verification Baseline (2026-12-06)
+## Verification Baseline (2026-12-06, v0.14.1)
 
 | Check | Result |
 |-------|--------|
-| `npx vitest run` | ✅ 50/50 tests, 7 files |
+| `npx vitest run` | ✅ 59/59 tests, 8 files |
 | `npx eslint` | ✅ 0 errors, 4 warnings |
 | `npx tsc --noEmit` | ✅ 0 errors |
 | `npm run build` | ✅ 51 routes, middleware manifest populated |
 | `scripts/qa-audit.mjs` | ✅ PASS — 7 pages + 27 API routes |
+| Cross-tenant IDOR probe | ✅ spoofed-tenant → 403 on all 4 previously-vulnerable routes |
 
 ## Telephony & Verification Backlog
 

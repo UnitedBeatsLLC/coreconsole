@@ -3,6 +3,49 @@
 All notable changes to the AiCRM project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.14.1] — 2026-12-06
+
+### Fixed (P0 — security)
+- **Cross-tenant IDOR on 4 routes.** `/api/workflows`, `/api/funnels`,
+  `/api/social/oauth` and `/api/social/posts` read `tenantId` from the query string
+  or request body, so any authenticated caller could list or write **another
+  brokerage's** workflows, funnels, social accounts and posts by editing one
+  parameter. Tenant now comes from the verified session; a request naming a
+  different tenant is refused with `403`.
+- **Wrong-id-space tenant lookups on 3 routes.** `/api/campaigns` (GET+POST) and
+  `/api/hypernexus/workflows` (GET+POST) scoped with
+  `where: { tenantId: session.brokerageId }` — comparing a `Tenant.id` column
+  against a `Brokerage.id` value. Different id spaces, so the queries matched
+  nothing and campaigns/workflows rendered permanently empty. The write paths were
+  worse: they stored rows under the brokerage id or `''`, creating orphans no query
+  could ever find.
+
+  Both bugs were **silent** — no exception, no 5xx, no failing test. Only the data
+  was wrong. That is the part worth remembering.
+
+### Added
+- **`src/lib/auth/tenant.ts`** — single source of truth for tenant resolution
+  (`session → brokerageId → brokerage.tenantId`), promoted from the one route that
+  had it right (`/api/contacts`). `tenantForRequest()` returns `403` on a
+  client-supplied tenant mismatch so a probing caller gets a refusal, not data.
+- **`src/lib/auth/tenant.test.ts`** — 9 regression tests asserting *which* tenant is
+  selected, not merely that the call succeeded.
+
+### Changed
+- **`src/app/page.tsx`** no longer passes `dummyTenantId = "tenant-123"` into the
+  dashboard; the tenant is resolved server-side once and passed down (one round
+  trip instead of three), and a session with no brokerage redirects to login.
+- **Consolidated** the duplicate `tenantFor()` in `src/app/api/campaigns/[id]/route.ts`,
+  which returned `''` on failure and would have matched rows holding an empty
+  tenant string instead of failing closed.
+
+### Verified
+- Live proof against a running server with a real session: spoofed-tenant → `403`,
+  own-tenant → `200`, on all four routes.
+- `vitest` 59/59 · `tsc --noEmit` 0 errors · `eslint` 0 errors · `next build` clean
+- `scripts/qa-audit.mjs` still PASS — 7 pages + 27 API routes, 0 console errors,
+  0 exceptions, 0 auth-guard findings, 0 server errors.
+
 ## [0.14.0] — 2026-12-06
 
 ### Fixed (P0 — service was down)
