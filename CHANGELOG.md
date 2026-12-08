@@ -8,6 +8,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.9] — 2026-12-08
+
+### Fixed (test suite reliability)
+- **`src/lib/auth/password.test.ts` was flaky** — `should produce different hashes for
+  the same password` intermittently failed with `Test timed out in 5000ms`. It is not a
+  password-code bug and it is not a bad assertion.
+
+  **Measured before changing anything** (the whole point — the earlier guess would have
+  been "bcrypt is slow, raise the timeout"):
+
+      hash 719ms, hash 681ms, compare 748ms, compare 697ms  ->  2845ms for one test body
+
+  `bcryptjs` is the **pure-JS** implementation rather than the native binding, so every
+  `hashPassword` / `verifyPassword` at `SALT_ROUNDS=12` is real KDF work. 2.8s idle leaves
+  only 2.2s of margin under vitest's 5s default, so the test passes when the box is quiet
+  and fails under CPU contention — it was effectively a **canary for machine load**, not
+  for the code. A flaky security test trains people to re-run until green, which is the
+  worst possible habit for security tests.
+
+  Fix: explicit `BCRYPT_TEST_TIMEOUT = 30_000` on each bcrypt test (~10x the idle
+  measurement), documented in-file. Deliberately NOT one of the tempting wrong fixes:
+  - not lowering `SALT_ROUNDS` — that would weaken the real KDF to speed up a test;
+  - not deleting assertions — the salt-uniqueness check is the one that matters;
+  - not a blanket `testTimeout` raise — that would also hide genuine hangs elsewhere.
+
+  If these time out at 30s something IS wrong; that is a regression to investigate, not
+  a flake to re-run.
+
+### Verified
+- `vitest run`: **59/59 tests, 8 files, all passing** (was 58/59 with 1 flaky).
+- `tsc --noEmit` 0 errors; `eslint .` exit 0.
+
 ## [0.14.8] — 2026-12-08
 
 ### Fixed (P1 — the deploy path was wrong)
