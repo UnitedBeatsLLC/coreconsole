@@ -3,6 +3,7 @@ import prisma from '@/lib/db/prisma';
 import { decrypt } from '@/lib/encryption';
 import { createProviderClient, SYSTEM_PROMPTS, CompletionResponse } from '@/lib/llm/providers';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { requireSession } from '@/lib/auth/session-guard';
 
 // Tier 1: Fast/Cheap models for basic tasks
 const TIER_1_MODELS = [
@@ -82,6 +83,13 @@ async function getAvailableProvider(
 }
 
 export async function POST(request: NextRequest) {
+  // Defence in depth: this handler resolves an API key from the vault and spends
+  // real money on a paid provider. It must not rely on the middleware gate alone —
+  // see `src/lib/auth/session-guard.ts` for why that gate has silently not run in
+  // this app before.
+  const auth = await requireSession();
+  if (auth instanceof NextResponse) return auth;
+
   // Rate limit: 60 requests per minute per IP
   const rl = rateLimit({
     limit: 60,

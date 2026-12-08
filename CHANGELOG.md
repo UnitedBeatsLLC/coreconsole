@@ -8,6 +8,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.5] — 2026-12-06
+
+### Fixed (P1 — defence in depth)
+- **`/api/vault` and `/api/router` had zero handler-level auth** while holding and
+  spending encrypted provider API keys. They relied *entirely* on the middleware
+  gate. That is not safe enough here, because this repo has already shipped the
+  case where the gate silently did not run:
+  - `src/proxy.ts` used the plain `NextResponse.next()` request form; Next 15.5.12
+    then **dropped the global `middleware` export from the manifest entirely** and
+    replicated `proxy.ts` into the per-route matchers. The app served pages normally
+    and protected nothing.
+  - `output: 'standalone'` deploys that omit the middleware bundle lose the gate
+    with no error at all.
+  A vault with no second line of defence is the worst route to lose. Both now call
+  `requireSession()` directly.
+
+### Added
+- **`src/lib/auth/session-guard.ts`** — `requireSession()` guard intended to become
+  the single auth surface for the ~35 routes that currently hand-roll `getSession()`.
+  Documented at length *why* handler-level auth is not redundant with middleware.
+
+### Fixed (by the pi-lens CI gate, on newly written code)
+- `requireSessionOrService()` originally fabricated a `SessionPayload` via
+  `null as unknown as SessionPayload` for the service-credential case. The cast lied
+  to the type system about the runtime value, and every caller would have had to
+  null-check it anyway. Replaced with a discriminated union
+  (`{kind: 'session'} | {kind: 'service'} | NextResponse`) so the shape difference is
+  enforced by the type checker instead of hidden by a cast.
+  **The gate is working as intended — it caught a bad pattern in code written this
+  session, in the same minute it was written.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint` clean on all changed files.
+- `next build` exit 0, 68 routes, `Linting and checking validity of types ...` ran.
+- **Middleware manifest confirmed non-empty and correct** (the actual silent-failure
+  surface): `name: "src/middleware"` (not `src/proxy`), matchers cover the `/aicrm`
+  basePath, bundle 107 KB carrying the auth logic.
+- Unauthenticated `GET`/`POST` on `/api/vault` and `/api/router` all return **401**.
+- MCP `initialize` reports `0.14.5` from `VERSION.md`.
+
+### Operational note
+- `next build` crashed with `JavaScript heap out of memory` (exit 134) on a retry,
+  with **139 concurrent `node.exe` processes** on the box and 18 GB free. Not a code
+  regression — a resource ceiling. Rebuilt at `--max-old-space-size=8192` and
+  **BelowNormal priority** (per the workstation-responsiveness rule) and it passed.
+  Flagged rather than fixed: the right long-term answer is fewer stray node
+  processes, not a bigger heap.
+
 ## [0.14.4] — 2026-12-06
 
 ### Fixed (build hardening)
