@@ -8,6 +8,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.16] — 2026-12-08
+
+### Added — `GET /api/tasks/[id]` was missing
+
+Every other `[id]` route (contacts, campaigns, properties, secrets) exposes the full
+GET/PATCH/DELETE trio. Tasks did not: a task could be created, updated and deleted but
+never fetched by id, so any consumer needing one record had to pull the whole list and
+filter client-side. Now consistent with the rest of the API.
+
+Scoped by `agentId` exactly like its PATCH/DELETE siblings — another agent's task id
+returns 404 rather than leaking across the brokerage.
+
+Verified live: 200 for a real task, **404** for an unknown id, **401** unauthenticated.
+
+### Fixed — the HyperNexus health response was asserted, not validated
+
+`hypernexusHealth()` did `res.data as unknown as KernelHealth` — the same class of trust
+gap as the session-token cast removed in 0.14.15, and the same thing the README bans.
+`kernelFetch`'s error path already returns `{ error: string }` in `data`, so the cast
+could hand the caller an object with `ok: undefined` and let it report a healthy kernel
+from a **failed** request. A type guard now rejects malformed responses to `null`, the
+same signal as unreachable.
+
+This leaves 4 remaining `as unknown as` occurrences, all benign and local (window-global
+extension, a mock-data type, and one in `hypernexus/workflows.ts` with its own safety
+rationale documented inline).
+
+### Verified
+- `tsc` clean, `eslint` clean, **all 59 tests pass** (8 files).
+- Build green (19.5 s, 54/54 pages).
+
 ## [0.14.15] — 2026-12-08
 
 ### Fixed — session tokens were trusted without validation
