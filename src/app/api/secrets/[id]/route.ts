@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+// requireBrokerageSession (not getSession) because every query below filters on
+// brokerageId. With the raw session, `brokerageId` is optional: if it were ever
+// undefined, Prisma drops an undefined filter and `where: { id, brokerageId: undefined }`
+// degrades to `where: { id }` — a cross-tenant read of another brokerage's secrets.
+// The guard's narrowed type makes that shape unrepresentable.
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { encrypt, decrypt } from '@/lib/encryption';
 
 /**
@@ -13,16 +18,15 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const secret = await prisma.secret.findFirst({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
     });
 
     if (!secret) {
@@ -56,16 +60,15 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const existing = await prisma.secret.findFirst({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
     });
     if (!existing) {
       return NextResponse.json({ error: 'Secret not found' }, { status: 404 });
@@ -117,16 +120,15 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const existing = await prisma.secret.findFirst({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
     });
     if (!existing) {
       return NextResponse.json({ error: 'Secret not found' }, { status: 404 });

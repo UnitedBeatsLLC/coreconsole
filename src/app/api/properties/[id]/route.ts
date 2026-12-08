@@ -1,21 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+// requireBrokerageSession (not getSession): every query below filters on
+// brokerageId, which is optional on the raw session. An undefined value would make
+// Prisma drop the filter and turn `where: { id, brokerageId }` into `where: { id }` —
+// a cross-tenant read. The guard's narrowed type makes that unrepresentable.
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const property = await prisma.property.findUnique({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
       include: {
         listingAgent: {
           select: {
@@ -45,16 +48,15 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const existing = await prisma.property.findUnique({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
     });
 
     if (!existing) {
@@ -87,16 +89,15 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  const { brokerageId } = auth.session;
 
   const { id } = await params;
 
   try {
     const existing = await prisma.property.findUnique({
-      where: { id, brokerageId: session.brokerageId },
+      where: { id, brokerageId },
     });
 
     if (!existing) {

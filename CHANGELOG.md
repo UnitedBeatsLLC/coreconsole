@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.21] — 2026-12-08
+
+### Security — closed a live cross-tenant IDOR shape on secrets and properties
+
+Started the `requireSession()` consolidation and immediately found the bug class it
+exists to prevent. `/api/secrets/[id]` and `/api/properties/[id]` both queried with
+`where: { id, brokerageId: session.brokerageId }` using the **raw** session, where
+`brokerageId` is optional (`brokerageId?: string`).
+
+That is not a theoretical concern. **Prisma silently drops an `undefined` filter**, so
+if that field were ever absent the query degrades to `where: { id }` — and a single
+record lookup by id alone is a textbook IDOR: one brokerage reading another's stored
+secrets. The failure is completely silent; it looks like a working feature.
+
+Both routes now use `requireBrokerageSession()`, which returns a `BrokerageSession`
+whose `brokerageId` is a **non-optional string**. The narrowing is done by rebuilding
+the object, not with an `as` cast, so the compiler rejects any handler that reaches for
+an unverified `brokerageId` — the type system now enforces what a comment used to ask
+for. 6 handlers migrated in total (3 per file).
+
+Verified live: authenticated `GET /api/secrets` and `/api/properties` return **200**;
+all four unauthenticated variants (including the `[id]` paths) return **401**. `tsc`
+clean, `eslint` clean, **all 59 tests pass**.
+
+### Progress on the consolidation
+24 routes still hand-roll `getSession()`; 15 already use the guard. This pass migrated
+the highest-risk subset — those filtering on `brokerageId` — rather than doing a
+mechanical sweep. The remaining routes mostly scope through `sessionTenantId()` or do
+not filter on brokerage at all, so they need individual reading, not a regex.
+
 ## [0.14.20] — 2026-12-08
 
 ### Docs — cleared stale backlog, so the roadmap stops lying
