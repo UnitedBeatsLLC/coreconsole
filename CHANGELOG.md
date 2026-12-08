@@ -8,6 +8,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.12] — 2026-12-08
+
+### Fixed — `/api/inngest` returned 500 on a fresh install
+
+First full authenticated sweep of all **54 API routes** (48 clean) surfaced one real
+defect: `GET /api/inngest` answered `500 internal_server_error`. The server log named
+it precisely — *"In cloud mode but no signing key found. For local dev, set the
+`INNGEST_DEV=1` env var."* The Inngest SDK **defaults to cloud mode**, so with no
+signing key configured it cannot initialise and the route throws.
+
+`.env.example` documented every OAuth provider but never mentioned Inngest, so a fresh
+checkout hits this 500 with no hint as to why. It now documents the mutually exclusive
+choices (`INNGEST_DEV=1` locally, `INNGEST_SIGNING_KEY` + `INNGEST_EVENT_KEY` in
+production) and calls out that leaving both unset is the broken state.
+
+Verified: `/api/inngest` now returns **401** (correctly rejecting an unauthenticated
+call) instead of 500, with no regression across the routes that previously passed.
+
+### Route sweep results (authenticated, demo tenant)
+48 of 54 routes clean. The other six were triaged rather than counted:
+- **Four were correct behaviour** — `verify-email`, `hypernexus/kernel/memory`,
+  `hypernexus/tools` and `social/connect` all return `400` naming the exact missing
+  parameter. That is the API working as designed; the sweep's naive classifier called
+  them failures.
+- **One was a harness gap** — `social/callback/[platform]` was not exercised because
+  the sweep only substituted `[id]` dynamic segments. Not a product defect.
+- **One was the real bug** above.
+
 ## [0.14.11] — 2026-12-08
 
 ### Fixed — the build was hanging, and it was never our code
