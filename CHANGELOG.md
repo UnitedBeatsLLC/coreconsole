@@ -8,6 +8,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.8] — 2026-12-08
+
+### Fixed (P1 — the deploy path was wrong)
+- **`next build` with `output: 'standalone'` does NOT copy `.next/static` or `public/`
+  into `.next/standalone/`.** Running `node .next/standalone/server.js` right after a
+  build serves HTML that references `/aicrm/_next/static/...` and **every asset 404s**
+  — the page renders as an unstyled skeleton while the server log looks perfectly
+  healthy. Easy to misdiagnose as a code bug.
+  Meanwhile `npm start` ran `next start`, which prints its own warning that it does not
+  work with the standalone configuration. It booted anyway, which is luck, not a
+  supported path.
+- **`scripts/start-standalone.mjs`** stages both missing trees (replacing them so stale
+  hashed chunk names from a previous build can never mix in) and then serves
+  `server.js`. Cross-platform on purpose — the repo is developed on Windows and
+  deployed on Linux, and `cp -r` differs enough between them to be a footgun.
+  Forwards SIGINT/SIGTERM to the child so a process manager can stop it without
+  orphaning a server that then holds the port.
+- `npm start` now runs it. `npm run start:next` keeps the old command for parity;
+  `npm run stage` stages only, for packaging a deploy.
+
+### Corrected (my own error, again — same class as 0.14.6)
+- `src/lib/mcp/server.ts` claimed "`output: 'standalone'` does NOT copy VERSION.md into
+  `.next/standalone/`". **Wrong — I assumed it instead of checking.**
+  `.next/standalone/VERSION.md` IS present; Next's output file tracer picks it up. The
+  fallback chain is kept anyway because the tracer's behaviour is an implementation
+  detail, not a contract, but the comment now says what was actually verified.
+  **Second time this session I've written a root-cause story from inference rather than
+  evidence. The rule going forward: check `git log` / the filesystem first.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint` clean on changed files.
+- `npm run stage` stages `.next/static` and `public/` into the standalone tree.
+- Standalone server on :3015 serves real assets:
+  `e2c92ac7d3fdc2ff.css` 46,360 B, `webpack-*.js` 3,495 B, `4bd1b696-*.js` 173,020 B —
+  all 200 with non-zero payloads (all would have been 404 before).
+- `/api/health` 200, `checks.database: "ok"`.
+
+### Noted (operational)
+- **The version in a deploy artifact reflects the build, not the working tree.**
+  `VERSION.md` is baked in at build time, so `/api/health` on the artifact above reports
+  `0.14.6` even though the tree is at 0.14.8 — it was built before the bump. Documented
+  in `DEPLOY.md`: bump *before* building if the deploy must advertise the version.
+- Lint rule `no-await-expression-member` fires on `(await x).y` in `mcp/server.ts`.
+  Those parens are **correct** — `await x.y` would read `.y` off the unresolved
+  promise. Guard-rail, not a defect; left as-is.
+
 ## [0.14.7] — 2026-12-08
 
 ### Fixed (P0 — cross-tenant reads across 10 more routes)

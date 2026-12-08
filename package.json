@@ -1,11 +1,11 @@
 {
   "name": "aicrm",
-  "version": "0.14.7",
+  "version": "0.14.8",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3007",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/start-standalone.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -13,7 +13,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "start:next": "next start",
+    "stage": "node scripts/start-standalone.mjs --stage"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",

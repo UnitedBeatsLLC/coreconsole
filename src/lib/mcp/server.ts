@@ -25,13 +25,24 @@ export const SERVER_NAME = 'hypernexus-crm';
  * `initialize` response, so external agents were being told a version that never
  * changed no matter what shipped.
  *
- * FALLBACK CHAIN, and why: `next build` with `output: 'standalone'` does NOT copy
- * VERSION.md into `.next/standalone/`, so a bare read would throw in exactly the
- * deployment we care about. package.json IS copied, and we keep its `version`
- * field in lockstep with VERSION.md (enforced by the release commit), so it is the
- * correct second choice. The final literal is a deliberate last resort: a version
- * string is telemetry, never control flow, so answering "unknown" is strictly
- * better than crashing an MCP handshake.
+ * FALLBACK CHAIN, and why it still exists despite VERSION.md being copied:
+ *
+ * CORRECTION (verified 2026-12-08): an earlier comment here claimed
+ * "`next build` with `output: 'standalone'` does NOT copy VERSION.md into
+ * `.next/standalone/`". That was **wrong** — I assumed it rather than checking.
+ * `.next/standalone/VERSION.md` IS present (7 bytes). Next's output file tracer picks
+ * it up, most likely because this module reads it via `readFileSync` with a
+ * statically-analysable path.
+ *
+ * The chain is kept anyway, deliberately:
+ *   - the tracer's behaviour is an implementation detail, not a contract; a future
+ *     refactor to a dynamic path would silently drop the file and this module would
+ *     then throw during an MCP handshake;
+ *   - a deployment that ships only `.next/server` without the standalone tree is a
+ *     real shape we do not control.
+ * So: prefer VERSION.md (authoritative), fall back to package.json (kept in lockstep),
+ * and answer "unknown" rather than crashing. A version string is telemetry, never
+ * control flow.
  */
 function readServerVersion(): string {
   const candidates = [
@@ -360,7 +371,10 @@ const executors: Record<string, ToolExecutor> = {
         where: {
           pipeline: {
             brokerageId: session.brokerageId,
-            ...(lead.pipelineId ? { id: lead.pipelineId } : {}),
+            // Spreading a falsy value (`false` / `''` / `undefined`) is a no-op, so this
+            // adds the pipeline filter only when a pipeline is set — one spread instead
+            // of a ternary that produces an empty object.
+            ...(lead.pipelineId && { id: lead.pipelineId }),
           },
         },
       });
