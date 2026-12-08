@@ -8,6 +8,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.20] — 2026-12-08
+
+### Docs — cleared stale backlog, so the roadmap stops lying
+
+`TODO.md` and `ROADMAP.md` still listed four items as open that have been finished for
+several releases. A roadmap that claims done work is pending is worse than no roadmap:
+it sends the next person (or agent) to redo finished work, or to re-solve a decision
+that was already made.
+
+| Item | Actually resolved in |
+|---|---|
+| Build validation "needs re-enabling" | Already **on** — those `next.config.ts` lines are commented out, and every build since 0.14.14 logs "Linting and checking validity of types ..." |
+| Authenticated end-to-end sweep | v0.14.13–0.14.14 (`QA.md`) |
+| `next start` vs `output: standalone` | Decided — `npm start` runs `scripts/start-standalone.mjs` |
+| Dashboard consolidation | v0.14.10 |
+
+Two of these are corrections to my own earlier reporting as well: I repeated the "turn
+build validation back on" line without checking `next.config.ts`, where the answer was
+in a comment block I had already read.
+
+### Resolved — the blessed server entrypoint
+
+Recorded the decision rather than re-deciding it: **`npm start`** runs
+`scripts/start-standalone.mjs`, which stages `.next/static` and `public/` before serving
+`.next/standalone/server.js`. That staging is load-bearing — `next build` copies neither
+tree into the standalone output, so the raw `server.js` serves an unstyled skeleton
+while its logs look perfectly healthy. `npm run start:next` exists only for parity and
+warns that it does not support `output: 'standalone'`.
+
+### Verified
+No behavioural change — documentation only. `tsc` clean, all 59 tests pass, build green
+(unchanged from 0.14.19).
+
 ## [0.14.19] — 2026-12-08
 
 ### Added — CI (`.github/workflows/ci.yml`)

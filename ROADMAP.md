@@ -15,20 +15,33 @@ Added after the 2026-12-06 audit found the service down, `npm install` failing,
 - [x] **Auth gate correctness** — closed unauthenticated access to the `/aicrm` root
 - [x] **Automated security/QA sweep** — `scripts/qa-audit.mjs` (routes + console +
       network + auth guard), currently PASS
-- [ ] **Authenticated end-to-end sweep** — the audit proves the gate holds but not that
+- [x] **Authenticated end-to-end sweep** — done in v0.14.13–0.14.14 (browser UI sweep
+      of all 5 sections / 27 sub-tabs, plus 54/54 API routes and a CRUD cycle).
+      See `QA.md`. The remaining gap is browser-driven CRUD across every sub-tab.
+      ~~The audit proves the gate holds but not that~~
       the 33 components / 51 API routes work with a real session and real data
 - [x] **Tenant isolation from the session** — the hardcoded `tenant-123` in
       `src/app/page.tsx` is gone; the tenant resolves server-side from the verified JWT
       claim via `src/lib/auth/tenant.ts` (fixed in v0.14.1)
-- [ ] **Re-enable build validation** — turn off `typescript.ignoreBuildErrors` and
-      `eslint.ignoreDuringBuilds` once `prisma/seed.ts` is fixed or explicitly excluded
-- [ ] **CI pipeline** — lint + `tsc --noEmit` + test + build + `qa-audit.mjs` on every PR
-- [ ] **One blessed server entrypoint** — `next start` and `node
-      .next/standalone/server.js` are both documented; pick one as canonical so ops has
-      a single runbook. (The *port* question this item used to mention is resolved: the
-      3007/3010 split is deliberate — 3007 is the dev port, moved off 3001 to avoid
-      LeadG; 3010 is production. Both are now labelled in `DEPLOY.md` so nobody
-      "reconciles" them into a collision again.)
+- [x] **Build validation is enabled** — stale item. `typescript.ignoreBuildErrors` and
+      `eslint.ignoreDuringBuilds` are already commented out in `next.config.ts`, so
+      `next build` type-checks and lints. Keep it that way; if `prisma/seed.ts` drifts
+      again, fix or exclude that file rather than silencing the whole build.
+- [x] **CI pipeline** — `.github/workflows/ci.yml` runs lint + `tsc --noEmit` +
+      `vitest` + build on every PR and push to main, plus two repo invariants a build
+      gate cannot see: no tracked file silently ignored, and version strings agreeing
+      across `VERSION.md` / `package.json` / `CHANGELOG.md` (v0.14.19). `qa-audit.mjs`
+      is not yet wired in — it needs a live server, so it belongs in a follow-on job.
+- [x] **One blessed server entrypoint** — decided and documented: **`npm start`** runs
+      `scripts/start-standalone.mjs`, which stages `.next/static` + `public/` and then
+      serves `.next/standalone/server.js`. That staging is not optional — `next build`
+      copies neither tree into the standalone output, so the raw `server.js` serves an
+      unstyled skeleton while its logs look healthy. `npm run start:next` (`next start`)
+      is retained only for parity and prints a warning that it does not support
+      `output: 'standalone'`. See `DEPLOY.md`. (The *port* question this item used to
+      mention is also resolved: the 3007/3010 split is deliberate — 3007 is the dev
+      port, moved off 3001 to avoid LeadG; 3010 is production. Both are labelled in
+      `DEPLOY.md`.)
 
 ## Phase 1: Foundation (v0.1.x → v0.3.x) — ✅ COMPLETE
 - [x] Scaffold Next.js 16 app with TypeScript and Tailwind CSS

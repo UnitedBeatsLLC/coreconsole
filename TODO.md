@@ -28,10 +28,13 @@
 
 ## 🟠 P1 — Next Up
 
-- [ ] **Verify the authenticated happy path end-to-end.** The audit is deliberately
-      unauthenticated (it asserts the guard). Log in with `demo@aicrm.com` /
-      `demo-password` and re-run `scripts/qa-audit.mjs` with a session cookie so the
-      33 components and 51 API routes are exercised with data flowing, not just gated.
+- [x] **Verify the authenticated happy path end-to-end** — done in v0.14.13–0.14.14.
+      Logged in as `demo@aicrm.com` and drove the real browser: all 5 sections and 27
+      sub-tabs render, lazy panels resolve (Vault, Audit Log, Help Center bodies
+      verified), console clean. API sweep covers **54/54** routes including dynamic
+      segments, and a safety-gated CRUD cycle (create→read→update→persist→delete→gone)
+      ran against contacts/tasks/campaigns with zero test records left behind. Evidence
+      in `QA.md`.
 - [ ] **Consolidate the remaining per-route session plumbing.** `src/lib/auth/tenant.ts`
       now covers tenant resolution, but ~35 route files still hand-roll
       `getSession()` + brokerage lookups. One `requireSession()` helper would remove a
@@ -45,26 +48,26 @@
 
 ## 🟡 P2 — Quality & Polish
 
-- [ ] **Turn build validation back on.** `next.config.ts` sets
-      `typescript.ignoreBuildErrors: true` and `eslint.ignoreDuringBuilds: true`, so
-      `next build` neither type-checks nor lints. Currently clean (`tsc --noEmit` = 0
-      errors, `npx eslint` = 0 errors) — so the training wheels can come off. The
-      stated reason was `prisma/seed.ts` type drift; fix or exclude that file
-      explicitly rather than silencing the whole build.
+- [x] **Build validation is ON** — this item was stale. `next.config.ts` has those
+      lines **commented out**, so `next build` does type-check and lint (every build in
+      0.14.14–0.14.19 logged "Linting and checking validity of types ..."). The
+      original disable was justified by `prisma/seed.ts` drift; that no longer holds.
+      Keep it on — if `seed.ts` drifts again, fix or exclude THAT file.
 - [ ] **Silence the `jose` Edge-Runtime build warnings.** Build emits
       "A Node.js API is used (CompressionStream) which is not supported in the Edge
       Runtime" from `jose/dist/webapi/lib/deflate.js`. Non-fatal, but it is noise that
       trains people to ignore build output.
-- [ ] **`next start` vs `output: standalone`** — the server warns that
-      `next start` does not work with `output: 'standalone'`. It does serve correctly
-      (verified: pages + chunks 200), but `node .next/standalone/server.js` is the
-      supported path and is what a container/systemd deploy should use. Pick one and
-      make `npm start` match it.
+- [x] **`next start` vs `output: standalone`** — decided. **`npm start`** runs
+      `scripts/start-standalone.mjs`, which stages `.next/static` + `public/` and serves
+      `.next/standalone/server.js`. That staging is load-bearing: `next build` copies
+      neither tree into the standalone output, so raw `server.js` serves an unstyled
+      skeleton while its logs look healthy. `npm run start:next` is kept only for parity.
 - [ ] **4 unused-var lint warnings** — `prisma/seed.ts` (`tags`, `city`, `state`) and
       `src/app/api/contacts/[id]/route.ts` (`tags`). Harmless, cheap to clear.
-- [ ] **Dashboard consolidation.** `src/app/page.tsx` renders 5 top-level managers
-      while 33 components exist. Rank by value and fold the low-traffic ones into
-      grouped tabs so the highest-value capability is the easiest to reach.
+- [x] **Dashboard consolidation** — done in v0.14.10. `src/app/page.tsx` is now a
+      66-line shell delegating to `DashboardShell`, which unites all 23 previously
+      unreachable components across 5 value-ranked sections (27 sub-tabs), code-split
+      per tab. Verified rendering in a real browser (v0.14.13).
 
 ## ✅ Completed (Session 2026-08-13, v0.5.0)
 
