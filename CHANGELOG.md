@@ -8,6 +8,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.14] — 2026-12-08
+
+### Fixed — social OAuth callback redirected users to a 404
+
+Closing the `[platform]` coverage gap found a real bug rather than just filling a
+checkbox. The OAuth callback builds its redirects by hand with `new URL('/...',
+request.url)` — and **Next.js `basePath` does not rewrite hand-built absolute URLs**.
+So every outcome of connecting a social account (success *and* each failure) sent the
+user to `/?socialError=...`, outside the mounted app. `GET /` answers **404**. A user
+connecting Facebook or Instagram landed on a dead page and their OAuth result was
+never surfaced.
+
+All six redirects in the route now carry the prefix. Verified against a running
+server: they land at `/aicrm/?socialError=access_denied` and
+`/aicrm/?socialConnected=...`, and that destination now renders instead of 404.
+
+### One source of truth for the URL prefix
+`src/middleware.ts` had already been bitten by exactly this bug and documented it in a
+comment — then carried its own private copy of `BASE_PATH`. The callback didn't know
+the prefix existed. That is how the next occurrence gets missed: duplicated knowledge
+of a mount point. Both now import from the new `src/lib/base-path.ts`, which also
+exports `withBasePath()` so the next hand-built redirect can't silently drop it.
+
+### Coverage now genuinely complete
+The route sweep exercises dynamic segments properly (`[platform]` as well as `[id]`):
+**54/54 routes acceptable.** The callback's own 307 is correct behaviour — it is a
+redirect endpoint.
+
 ## [0.14.13] — 2026-12-08
 
 ### Verified — the unified dashboard in a real browser

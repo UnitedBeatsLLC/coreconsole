@@ -65,11 +65,25 @@ must resolve after the click.
 
 ## Standing gaps
 
-- **`/api/social/callback/[platform]`** is not exercised by the route sweep: the
-  harness only substitutes `[id]` dynamic segments. Product code is untested here, not
-  proven broken.
 - **Browser-driven CRUD** is still shallow — panels render and controls exist, but
   create/update/delete flows across all 27 sub-tabs are not each exercised end to end.
 - **Edge CDP (`:9222`)** was not available in this run: the user's Edge was running
   without `--remote-debugging-port`, and restarting the user's browser is out of
   scope. Used `agent-browser` instead. A CDP-based run is still worth doing.
+
+## 2026-12-08 — Route sweep completed (v0.14.14)
+
+Closed the `[platform]` dynamic-segment gap from the previous run. Coverage is now
+**54/54 routes**, with dynamic segments exercised as both `[id]` and `[platform]`.
+
+The gap was worth closing on its own merits: exercising the OAuth callback found that
+it redirects to `/` (which 404s) instead of `/aicrm/`, because `new URL('/...')` is not
+rewritten by Next's `basePath`. Every social connect outcome now lands back inside the
+app and the destination renders. See CHANGELOG 0.14.14.
+
+| Route | Unauthenticated | Authenticated |
+|---|---|---|
+| `/api/social/callback/[platform]` | 401 (middleware) | 307 to `/aicrm/?socialError=...` — correct |
+
+Previously listed as *untested, not proven broken*. It was in fact broken — just not
+in the way the sweep could see.
