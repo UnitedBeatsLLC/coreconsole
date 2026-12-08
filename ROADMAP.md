@@ -17,14 +17,18 @@ Added after the 2026-12-06 audit found the service down, `npm install` failing,
       network + auth guard), currently PASS
 - [ ] **Authenticated end-to-end sweep** — the audit proves the gate holds but not that
       the 33 components / 51 API routes work with a real session and real data
-- [ ] **Tenant isolation from the session** — replace the hardcoded `tenant-123` in
-      `src/app/page.tsx` with the verified JWT claim (P1 correctness bug)
+- [x] **Tenant isolation from the session** — the hardcoded `tenant-123` in
+      `src/app/page.tsx` is gone; the tenant resolves server-side from the verified JWT
+      claim via `src/lib/auth/tenant.ts` (fixed in v0.14.1)
 - [ ] **Re-enable build validation** — turn off `typescript.ignoreBuildErrors` and
       `eslint.ignoreDuringBuilds` once `prisma/seed.ts` is fixed or explicitly excluded
 - [ ] **CI pipeline** — lint + `tsc --noEmit` + test + build + `qa-audit.mjs` on every PR
-- [ ] **Single runtime contract** — reconcile the port/basePath story (`package.json`
-      dev says `3007`, DEPLOY.md says `3010`) and pick `next start` vs
-      `node .next/standalone/server.js` as the one blessed path
+- [ ] **One blessed server entrypoint** — `next start` and `node
+      .next/standalone/server.js` are both documented; pick one as canonical so ops has
+      a single runbook. (The *port* question this item used to mention is resolved: the
+      3007/3010 split is deliberate — 3007 is the dev port, moved off 3001 to avoid
+      LeadG; 3010 is production. Both are now labelled in `DEPLOY.md` so nobody
+      "reconciles" them into a collision again.)
 
 ## Phase 1: Foundation (v0.1.x → v0.3.x) — ✅ COMPLETE
 - [x] Scaffold Next.js 16 app with TypeScript and Tailwind CSS

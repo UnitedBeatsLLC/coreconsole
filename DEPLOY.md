@@ -59,16 +59,35 @@ git submodule update --init --recursive
 
 The facts below were proven against this build (v2.3.104), not copied from theory.
 
+*   **Ports — two of them, on purpose:** the dev port and the deployment port are
+    different values and are not drift. Do not "reconcile" them into one.
+
+    | Context | Port | Where it is defined |
+    | --- | --- | --- |
+    | `npm run dev` | **3007** | `package.json` (`next dev -p 3007`) |
+    | Production | **3010** | `APP_URL` in `.env`, referenced below |
+
+    3007 was a deliberate choice (v0.13.1): it moved off 3001 to avoid colliding with
+    the LeadG project. If you change it, check LeadG is not on the new port first.
 *   **Base path `/aicrm`:** `next.config.ts` mounts the app at `/aicrm` (prod AND dev).
     Requests MUST be prefixed (`http://host:3010/aicrm/...`). Next auto-prefixes
     `next/link` and router pushes, but NOT `fetch()` or `new URL(...)` — the
     client-side fetch shim (`src/instrumentation.client.ts`, loaded in root
-    `layout.tsx`) and the middleware's `BASE_PATH` handle those. If a new absolute
-    URL or fetch path 404s in production but works in tests, this is the family.
+    `layout.tsx`) and `withBasePath()` from `src/lib/base-path.ts` handle those. If a
+    new absolute URL or fetch path 404s in production but works in tests, this is the
+    family. `src/lib/base-path.ts` is the single source of truth for the prefix — import
+    it rather than redeclaring `'/aicrm'`.
 *   **Database:** `DATABASE_URL` points at PostgreSQL in production. Local dev uses
-    `prisma/dev.db` (SQLite). If the deploy shows empty data, the Postgres DB is
-    unseeded — run `node scripts/seed-demo.mjs <baseUrl>` (idempotent; resets to the
-    known-good demo dataset).
+    SQLite at **`dev.db` in the project root** (not `prisma/dev.db`, which does not
+    exist). `src/lib/db/prisma.ts` resolves a relative `file:` URL against the project
+    root specifically so that `node .next/standalone/server.js` — which runs with cwd
+    `.next/standalone` — still opens this same file. Getting that wrong does not fail:
+    SQLite quietly **creates a fresh empty database** and every query then reports
+    `no such table`. If the deploy shows empty data, either the Postgres DB is unseeded
+    or you are looking at a stray `dev.db` created by a mis-resolved path — run
+    `node scripts/seed-demo.mjs <baseUrl>` (idempotent; resets to the known-good demo
+    dataset) and confirm with `GET /aicrm/api/health`, which now reports
+    `checks.schema` and returns `status: "degraded"` when the schema is missing.
 *   **Demo tooling (demo-day assets):**
     *   `node scripts/demo-prewarm.mjs [baseUrl]` — the T-60 pre-flight as one
         GO/NO-GO command (data reset, route warming, beat-3 NL check, UI==engine

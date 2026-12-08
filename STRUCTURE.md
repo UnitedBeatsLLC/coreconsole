@@ -17,9 +17,13 @@
 
 > **Correction (2026-12-06):** earlier revisions of this file recorded the remote as
 > `RealEstateCRMLLC/aicrm` and a dev port of `3001`/`3007`. The actual `origin` is
-> `UnitedBeatsLLC/coreconsole`, and the app is served on **3010**. `package.json`'s
-> `dev` script still says `-p 3007`; DEPLOY.md's `APP_URL` guidance says 3010. These
-> disagree and should be reconciled (tracked in TODO.md P2).
+> `UnitedBeatsLLC/coreconsole`, and the app is served on **3010**.
+>
+> **Correction (2026-12-08):** the note above that `package.json`'s `-p 3007` "disagrees"
+> with DEPLOY.md's 3010 was wrong — they are two different ports for two different
+> contexts, not drift. **3007 is the dev port** (moved off 3001 in v0.13.1 to avoid
+> colliding with LeadG); **3010 is production** (`APP_URL`). Both are now labelled in
+> `DEPLOY.md`. Do not merge them.
 
 ## Branch Inventory
 

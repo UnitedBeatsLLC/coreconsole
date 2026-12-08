@@ -8,6 +8,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.17] — 2026-12-08
+
+### Corrected — I was about to "fix" a deliberate choice
+
+`ROADMAP.md` and `STRUCTURE.md` both recorded the port story as *drift*:
+"`package.json` says 3007, `DEPLOY.md` says 3010 — reconcile them." I had repeated that
+framing in two status reports. **It is wrong.** They are two ports for two contexts:
+
+| Context | Port | Defined in |
+|---|---|---|
+| `npm run dev` | **3007** | `package.json` |
+| Production | **3010** | `APP_URL` in `.env` |
+
+3007 is not an oversight — v0.13.1 moved the dev port off 3001 specifically to avoid
+colliding with the LeadG project. "Reconciling" them into one number would have
+re-introduced that collision. The fix is to **label both**, not merge them, so the next
+person (or agent) does not repeat the same mistake.
+
+`DEPLOY.md` now carries the table and the reasoning; `STRUCTURE.md` carries a correction
+rescinding its own earlier note. `ROADMAP.md`'s item is narrowed to the part that is
+genuinely still open — choosing one blessed server entrypoint between `next start` and
+`node .next/standalone/server.js`.
+
+### Fixed — DEPLOY.md pointed at a database that does not exist
+
+The deployment notes said local dev uses `prisma/dev.db`. **There is no `prisma/dev.db`**
+— the database is `dev.db` at the project root. This is the same area as the
+standalone-path bug fixed in 0.14.10, and the stale path is exactly how someone
+re-creates it: follow the doc, make `prisma/dev.db`, and you have a second empty
+database that SQLite created silently.
+
+The entry now names the real path, explains why `prisma.ts` anchors relative `file:`
+URLs to the project root (so `node .next/standalone/server.js`, which runs with cwd
+`.next/standalone`, opens the same file), and points at `GET /api/health`'s
+`checks.schema` as the way to catch a mis-resolved path.
+
+Also updated the base-path entry to name `withBasePath()` from `src/lib/base-path.ts` as
+the single source of truth, replacing the reference to the middleware's private copy.
+
+### Housekeeping
+- `ROADMAP.md`: marked tenant isolation complete — the hardcoded `tenant-123` in
+  `src/app/page.tsx` is gone and the tenant resolves from the verified JWT claim via
+  `src/lib/auth/tenant.ts` (fixed in v0.14.1). It was still listed as open.
+
 ## [0.14.16] — 2026-12-08
 
 ### Added — `GET /api/tasks/[id]` was missing
