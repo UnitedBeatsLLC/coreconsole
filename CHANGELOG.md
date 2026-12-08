@@ -8,6 +8,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.13] — 2026-12-08
+
+### Verified — the unified dashboard in a real browser
+
+Ran the UI sweep through a real browser against `next start`, not sampled from source.
+Full evidence in `QA.md`.
+
+- **Login flow**: labelled form, session established, and unauthenticated `GET /aicrm`
+  still 307s to `/aicrm/login` — no dashboard leak.
+- **All 5 sections and 27 sub-tabs switch correctly**: CRM Core (6), Growth (6),
+  AI & Automation (7), Team & Security (4), Help & Onboarding (4). Every tab carries a
+  description, per the UI standard.
+- **The lazy-loaded panels genuinely resolve** — the point of the code-split check is
+  that rendering a tab label is not proof the panel works. Verified bodies for Vault
+  ("Secure Vault", Add Secret, and the note that keys are write-only and never echoed),
+  Audit Log (append-only, "Agent Chain of Thought"), and Help Center (FAQ with
+  numbered onboarding steps).
+- **Browser console is clean** — zero errors, zero uncaught exceptions across the whole
+  click-through.
+
+### Added — `QA.md`
+Evidence file recording how to reproduce each sweep and what was actually observed,
+including the gaps that remain rather than reporting a clean sheet:
+- `/api/social/callback/[platform]` is untested (the route harness only substitutes
+  `[id]` segments) — untested, not proven broken.
+- CRUD flows across all 27 sub-tabs are not each exercised end to end.
+- Edge CDP `:9222` was unavailable (the user's Edge runs without the debug flag and
+  restarting their browser is out of scope), so `agent-browser` was used instead.
+
 ## [0.14.12] — 2026-12-08
 
 ### Fixed — `/api/inngest` returned 500 on a fresh install
