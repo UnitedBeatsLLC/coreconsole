@@ -23,10 +23,40 @@ export async function createSessionToken(payload: SessionPayload): Promise<strin
     .sign(JWT_SECRET);
 }
 
+/**
+ * Narrow an untrusted JWT payload to a SessionPayload, or reject it.
+ *
+ * WHY THIS EXISTS INSTEAD OF A CAST: this file used to do
+ * `return payload as unknown as SessionPayload`, which the project README forbids
+ * (`as unknown as` is a type error you wrote on purpose). The cast was worse than a
+ * style problem, though: `jwtVerify` hands back arbitrary claims, and a double cast
+ * declares them to be whatever we wish they were. A token carrying `userId: 42` or
+ * `role: ["admin"]` would have been believed and flowed into every tenant lookup
+ * downstream. Verifying the shape here means a malformed claim fails the same way a
+ * forged signature does — `null`, unauthenticated — instead of half-working.
+ *
+ * Unknown extra claims are tolerated on purpose: adding a claim to a token should not
+ * invalidate existing sessions.
+ */
+function isSessionPayload(value: unknown): value is SessionPayload {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  const isString = (k: string, optional = false): boolean =>
+    optional ? v[k] === undefined || typeof v[k] === 'string' : typeof v[k] === 'string';
+  return (
+    isString('userId') &&
+    isString('email') &&
+    isString('role') &&
+    isString('brokerageId', true) &&
+    isString('agentId', true)
+  );
+}
+
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as SessionPayload;
+    // Reject rather than cast: see isSessionPayload for why the difference matters.
+    return isSessionPayload(payload) ? payload : null;
   } catch {
     return null;
   }

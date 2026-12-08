@@ -8,6 +8,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.15] — 2026-12-08
+
+### Fixed — session tokens were trusted without validation
+
+The project README bans `as unknown as` outright ("a type error you wrote on purpose").
+`verifySessionToken` used one anyway: `return payload as unknown as SessionPayload`.
+That was worse than a rule violation. `jwtVerify` hands back **arbitrary claims**, and
+a double cast declares them to be whatever we wish they were. A token carrying
+`userId: 42` or `role: ["admin"]` would have been believed and flowed into every tenant
+lookup downstream.
+
+Replaced with a real type guard. A malformed claim now fails the same way a forged
+signature does — `null`, unauthenticated — instead of half-working. Unknown extra
+claims are deliberately tolerated so that adding a claim does not invalidate existing
+sessions.
+
+Verified: `tsc` clean, `eslint` clean, **all 59 tests pass** (8 files), and end-to-end
+login → authenticated dashboard → API access still works while unauthenticated requests
+still 307 to login.
+
+### CRUD pass completed (safety-gated)
+Ran create → read → update → verify-persisted → delete → verify-gone against contacts,
+tasks and campaigns using `[QA-AUDIT-TEST]` records. **Zero test records left behind**
+(confirmed by re-query). Contacts complete the full cycle; campaigns likewise.
+
+Two findings, and I want to separate my own error from the product's:
+- The `PATCH → 400` results were **my harness's broken shell quoting**, not the API.
+  Re-tested cleanly: campaign PATCH returns 200 and the change persists.
+- **`/api/tasks/[id]` genuinely lacks GET** — it exports only PATCH and DELETE, while
+  `contacts/[id]`, `campaigns/[id]`, `properties/[id]` and `secrets/[id]` all support
+  the full GET/PATCH/DELETE. Reading a single task by id is not possible through the
+  API. Recorded as an API-completeness gap.
+
+### Known gap — remaining `as unknown as` casts
+Removing the auth-path cast leaves **5 real occurrences** (two further grep hits are
+comment text quoting the pattern). All are pre-existing and outside the auth path:
+`FetchBasePathShim.tsx` (window global), `agents/enrichment.ts` (mock → Prisma JSON),
+`hypernexus/client.ts` (external response → `KernelHealth`), `hypernexus/workflows.ts`.
+The `hypernexus/client.ts` one is the same *class* of trust gap — an external response
+asserted without validation — and should get a type guard next. Not swept up here so
+this release carries exactly one behavioural change.
+
 ## [0.14.14] — 2026-12-08
 
 ### Fixed — social OAuth callback redirected users to a 404
