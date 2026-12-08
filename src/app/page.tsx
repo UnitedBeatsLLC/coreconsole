@@ -1,9 +1,5 @@
 import { redirect } from 'next/navigation';
-import ModelManager from '@/components/ModelManager';
-import ContactManager from '@/components/ContactManager';
-import WorkflowManager from '@/components/WorkflowManager';
-import FunnelBuilder from "@/components/FunnelBuilder";
-import SocialStudio from "@/components/SocialStudio";
+import DashboardShell from '@/components/dashboard/DashboardShell';
 import { sessionTenantId } from '@/lib/auth/tenant';
 
 // SECURITY: without this, Next statically prerenders the dashboard root and serves
@@ -44,13 +40,26 @@ export default async function Home() {
 
   return (
     <main className="min-h-screen bg-gray-50 py-12">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <ModelManager />
-        <ContactManager />
-        <WorkflowManager tenantId={tenantId} />
+      <div className="max-w-6xl mx-auto space-y-8">
+        {/*
+          ONE UNIFIED DASHBOARD.
 
-        <FunnelBuilder tenantId={tenantId} />
-        <SocialStudio tenantId={tenantId} />
+          Previously this page mounted five panels inline (ModelManager,
+          ContactManager, WorkflowManager, FunnelBuilder, SocialStudio) while 23 more
+          components — roughly 3,700 lines of finished UI including Vault, TeamManager,
+          CampaignManager, TaskManager, PipelineBoard and PropertyManager — had zero
+          imports anywhere and were completely unreachable.
+
+          `DashboardShell` consolidates every panel onto this single page, grouped into
+          tabs ranked by value (CRM Core -> Growth -> AI & Automation -> Team & Security ->
+          Help). Each tab is code-split and only loads when opened, so unifying the
+          surface did not turn first paint into a download of everything.
+
+          `tenantId` is passed down from the verified session above. Panels that scope
+          queries by tenant receive it here; the shell forwards it to every tab so no
+          panel can accidentally render against a placeholder tenant.
+        */}
+        <DashboardShell tenantId={tenantId} />
       </div>
     </main>
   );

@@ -1,5 +1,5 @@
 {
-  "nextId": 9,
+  "nextId": 10,
   "tasks": [
     {
       "id": "7",
@@ -17,13 +17,25 @@
       "id": "8",
       "subject": "Add handler-level auth to /api/vault and /api/router",
       "description": "Both routes hold/serve encrypted API keys but have zero handler-level auth — they rely solely on the middleware gate, and this repo has a documented history of the middleware manifest shipping empty (src/proxy.ts bug). Add a requireSession() guard as defence-in-depth. Then continue consolidating the ~35 routes that hand-roll getSession() onto that helper.",
-      "status": "pending",
+      "status": "completed",
       "activeForm": "Adding handler-level auth to vault/router",
       "metadata": {},
       "blocks": [],
       "blockedBy": [],
       "createdAt": 1796688887791,
-      "updatedAt": 1796688887791
+      "updatedAt": 1796717997027
+    },
+    {
+      "id": "9",
+      "subject": "Consolidate 23 orphaned components into one unified dashboard",
+      "description": "23 components (3,700+ lines) are built but never mounted — zero imports anywhere. Build a single unified, tabbed dashboard page grouping all features by value: CRM Core, Growth, AI & Automation, Team & Security, Help. Mount the existing 5 (ModelManager, ContactManager, WorkflowManager, FunnelBuilder, SocialStudio) plus the 23 orphans. Components needing props (AgentAuditPanel, ApprovalQueue, HelpCenter, HelpChat, OnboardingTour) get thin adapters that own their state. Preserve the security comments and tenant isolation in src/app/page.tsx. Verify build + real render.",
+      "status": "in_progress",
+      "activeForm": "Building the unified dashboard",
+      "metadata": {},
+      "blocks": [],
+      "blockedBy": [],
+      "createdAt": 1796717997065,
+      "updatedAt": 1796718161656
     }
   ]
 }

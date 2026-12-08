@@ -53,24 +53,48 @@ function readVersion(): string {
 
 export async function GET() {
   let database: 'ok' | 'error' = 'error';
+  let schema: 'ok' | 'missing' | 'unknown' = 'unknown';
   try {
     // Lazy import: keeps the probe light and avoids loading Prisma when the
     // process is already unhealthy enough that the import itself would throw.
     const { default: prisma } = await import('@/lib/db/prisma');
     await prisma.$queryRaw`SELECT 1`;
     database = 'ok';
+
+    // SCHEMA CHECK, not just connectivity. `SELECT 1` succeeds against a completely
+    // empty database — it proves the connection works and says nothing about whether
+    // the app can actually query anything.
+    //
+    // This is not hypothetical. The standalone deploy silently opened a fresh empty
+    // SQLite file (a relative `file:` path resolved against the wrong cwd), and THIS
+    // endpoint reported `database: "ok"` while every real query failed with
+    // `no such table: main.User`. A green health check that hides a broken app is
+    // worse than no health check at all.
+    //
+    // One cheap probe against the most fundamental table is enough to distinguish
+    // "connected to the right database" from "connected to an empty one".
+    const tables = await prisma.$queryRaw<
+      Array<{ name: string }>
+    >`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'User'`;
+    schema = tables.length > 0 ? 'ok' : 'missing';
   } catch {
     // Intentionally swallowed. We report the coarse fact and nothing else —
     // leaking the driver error would disclose connection strings or versions.
+    schema = 'unknown';
   }
+
+  // A reachable-but-schemaless database is NOT healthy. Reflecting that in `status`
+  // is the whole point: supervisors and dashboards read this field and must not be
+  // told "ok" while the app cannot serve a single user.
+  const healthy = database === 'ok' && schema === 'ok';
 
   return NextResponse.json(
     {
-      status: 'ok',
+      status: healthy ? 'ok' : 'degraded',
       version: readVersion(),
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
-      checks: { database },
+      checks: { database, schema },
     },
     {
       headers: {

@@ -8,6 +8,77 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.10] — 2026-12-08
+
+### Added — one unified dashboard
+- **23 components (≈3,700 lines of finished UI) were completely unreachable** — zero
+  imports anywhere in the app. `Vault`, `TeamManager`, `CampaignManager`, `TaskManager`,
+  `PipelineBoard`, `PropertyManager`, `SegmentsPage`, `SwarmConsole`, `ToolCatalog`,
+  `AssistantPanel`, `HyperNexusConsole/Dashboard/Guide`, `CoworkDashboard`, `HelpCenter`,
+  `HelpChat`, `UserGuide`, `OnboardingTour`, `AgentAuditPanel`, `ApprovalQueue`,
+  `ContactList`, `ListingStatusPanel`, `WorkflowBuilder`, `EngineSelector` all compiled
+  and shipped as dead weight. The root page mounted exactly five panels.
+- **`src/components/dashboard/DashboardShell.tsx`** consolidates every panel onto the
+  single root page, grouped into tabs **ranked by value**: CRM Core -> Growth -> AI &
+  Automation -> Team & Security -> Help. Section headers state *why* each group exists.
+  Every tab carries a description and a `title` tooltip, per the UI-quality standard.
+  - **Code-split per tab** (`lazy()` + `Suspense`): unifying the surface did not turn
+    first paint into a download of everything.
+  - **Visited tabs stay mounted** so switching away does not discard a half-filled Vault
+    form or scroll position. Remounting on every switch would silently lose work.
+- Five panels were presentational and took props, so nothing could mount them. Thin
+  adapters in `src/components/dashboard/adapters/` own their state:
+  - `AgentAuditAdapter`, `ApprovalQueueAdapter` — real I/O against two **new APIs**.
+  - `HelpCenterAdapter`, `HelpChatAdapter`, `OnboardingTourAdapter` — wire the
+    cross-links (Help Center -> chat / tour) through `helpEvents.ts`.
+
+### Added — backing APIs
+- **`/api/audit`** (GET) and **`/api/approvals`** (GET + PATCH), backed by the
+  `AgentAuditLog` and `ApprovalQueue` Prisma models that existed but had no endpoint.
+  Both use `requireBrokerageSession()` so they are tenant-scoped like the rest.
+  - The audit log is **deliberately read-only**: an endpoint that can edit or delete it
+    would defeat the point of having one.
+  - The approval PATCH is a **state machine**: `pending -> approved|rejected` only, and
+    returns **409** for anything already decided. A retried request must not be able to
+    flip a decision after the action already ran. Lookup is by id **and** `brokerageId` —
+    by id alone would be a textbook IDOR letting one tenant approve another's actions.
+
+### Fixed (P1 — the standalone deploy opened the WRONG DATABASE)
+- **A relative `file:./dev.db` was resolved against the process cwd**, and the documented
+  deploy path (`node .next/standalone/server.js`) runs with cwd `.next/standalone`. SQLite
+  did not fail — it silently **created a new empty database** (0 bytes) while the real
+  430 KB one with 38 tables sat unused at the repo root. Every query then failed with
+  `SQLITE_ERROR: no such table: main.User`, which the login handler surfaced as a 500
+  `"Authentication failed"` — a misleading error for a schema problem.
+  `src/lib/db/prisma.ts` now anchors relative `file:` paths to the project root.
+
+### Fixed — the health check was lying
+- **`/api/health` ran `SELECT 1`, which succeeds against a completely empty database.**
+  It reported `database: "ok"` while the app could not serve a single user. A green check
+  that hides a broken app is worse than no check at all. It now probes for the `User`
+  table and reports `checks.schema` plus an overall `status: "degraded"` when the schema
+  is missing — **this is precisely what caught the bug above.**
+
+### Corrected (my own error, third of this class)
+- My first version of the root-locator also accepted `VERSION.md` as a marker. That
+  **defeated the fix entirely**: `next build` copies `VERSION.md` into `.next/standalone/`,
+  so the walk-up matched on its first iteration and returned `.next/standalone` — the
+  exact wrong directory — producing yet another empty database. The schema probe caught
+  it. Marker is now `prisma/schema.prisma` alone (never copied into the standalone tree).
+  **Third time this session I shipped a plausible-sounding fix that was wrong; each time
+  it was a measurement — not reasoning — that exposed it.**
+
+### Verified
+- Root-locator logic proven in isolation across three cwds (repo root, `.next/standalone`,
+  deeper nesting): all resolve to the same real `dev.db`, **38 tables**. Before the fix
+  the standalone case resolved to a 0-table empty file.
+- `/api/health` on a broken database correctly returns
+  `{status:"degraded", checks:{database:"ok", schema:"missing"}}`.
+- `tsc --noEmit` 0 errors; `eslint .` exit 0.
+- `next build` compiles clean, 0 OOM / 0 warnings, and the route manifest includes the
+  new `/api/audit` and `/api/approvals` alongside the unified `/` (3.37 kB first load).
+- Unauthenticated: root 307 (no dashboard leak), `/api/audit` and `/api/approvals` 401.
+
 ## [0.14.9] — 2026-12-08
 
 ### Fixed (test suite reliability)
