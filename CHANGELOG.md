@@ -8,6 +8,65 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.6] — 2026-12-08
+
+### Fixed (P0 — cross-tenant read on the MCP surface)
+- **`src/app/api/mcp/route.ts` did `session = { brokerageId: s.brokerageId!, ... }`**
+  where `SessionPayload.brokerageId` is **optional** (`brokerageId?: string`). When a
+  session had no brokerage bound (an admin, or an account not yet linked), the
+  resulting `where: { brokerageId: undefined }` made Prisma **drop the filter
+  entirely** and every MCP tool returned **all tenants'** contacts, properties, tasks
+  and activity. The `!` suppressed precisely the check that would have caught it, and
+  the result looked like a working feature.
+  Now routed through `requireBrokerageSession()`, which **fails closed** and narrows
+  `brokerageId` to a non-empty string in the type — by rebuilding the session object
+  rather than casting, so the compiler verifies the narrowing instead of a comment
+  asking nicely.
+
+### Fixed (dependency hygiene — phantom deps)
+- **`@eslint/eslintrc` was imported by `eslint.config.mjs` but never declared.** It
+  worked only via hoisting from someone else's transitive tree — the kind of
+  dependency that breaks `npm run lint` after an unrelated `npm install`. Declared.
+- **`dotenv` was imported by the Prisma-generated `prisma.config.ts` but never
+  declared** — despite that file's own header saying `npm install --save-dev prisma
+  dotenv`. Declared.
+
+### Added
+- **`/api/health` — first liveness/readiness probe.** There was none; infrastructure
+  had nothing to check. Public by deliberate choice (probes cannot carry a session),
+  returning only `{status, version, uptime, timestamp, checks.database}` — no config,
+  no env values, no tenant identifiers. The version is already public via the MCP
+  `initialize` response, so nothing new leaks. `checks.database` is a single
+  `SELECT 1` and the route returns **200 even when it fails**, so a supervisor can
+  tell "process alive" from "dependencies happy"; gate rollouts on the field, not the
+  status code.
+- **`knip.jsonc`** — dependency/export hygiene config. Every exemption is commented
+  with WHY, because a bare `ignoreDependencies` list is exactly what a future
+  maintainer will "clean up". Documents `eslint-config-next` (loaded by name through
+  FlatCompat, invisible to import scanning), `pg`/`@libsql/client` (Prisma driver
+  adapters chosen at runtime by `DATABASE_URL` scheme — SQLite dev vs Postgres deploy),
+  and `resend`/`twilio` (pre-declared for the delivery stubs).
+
+### Corrected (my own error in the previous release notes)
+- 0.14.5 described the empty-middleware-manifest failure as "Next 15.5.12 replicates
+  a request-form entry into per-route matchers and drops the global middleware
+  export". **That mechanism was wrong** — I inferred it instead of reading the history.
+  Per commit `dfb072c`, the real cause was simply that `src/proxy.ts` is **not a Next
+  convention filename** (plus Turbopack resolving the wrong workspace root), so the
+  middleware file was never discovered at all. `src/proxy.ts` no longer exists — it was
+  renamed to `src/middleware.ts`. Corrected in `CHANGELOG.md`,
+  `src/lib/auth/session-guard.ts` and `next.config.ts` rather than left to propagate.
+  **Lesson recorded: read `git log` before writing a root-cause story.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint .` exit 0; `knip` reports **no unused dependencies**.
+- `next build` exit 0, 52 static pages, `Linting and checking validity of types ...` ran,
+  **0 warnings** (the one remaining `no-unused-vars` was a real false positive on the
+  deliberate `const { tags, ...contactData }` rest-exclude idiom; fixed via
+  `ignoreRestSiblings: true` in `eslint.config.mjs` rather than a per-site disable).
+- `/api/health` returns 200 publicly with `checks.database: "ok"`.
+- Unauthenticated `POST` to `/api/vault`, `/api/router`, `/api/mcp` → **401**.
+
 ## [0.14.5] — 2026-12-06
 
 ### Fixed (P1 — defence in depth)
@@ -55,6 +114,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   **BelowNormal priority** (per the workstation-responsiveness rule) and it passed.
   Flagged rather than fixed: the right long-term answer is fewer stray node
   processes, not a bigger heap.
+
+> **Correction (2026-12-08):** an earlier draft of this entry described the middleware
+> failure as "Next 15.5.12 replicates a request-form entry into per-route matchers and
+> drops the global middleware export". That mechanism was **wrong** — I had inferred it
+> instead of reading the history. The actual cause, per commit `dfb072c`, was simply
+> that `src/proxy.ts` is not a Next.js convention filename (plus Turbopack resolving the
+> wrong workspace root), so middleware was never discovered at all. Corrected here and
+> in `src/lib/auth/session-guard.ts` rather than left to propagate.
 
 ## [0.14.4] — 2026-12-06
 

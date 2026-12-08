@@ -30,6 +30,31 @@ const compat = new FlatCompat({
 const eslintConfig = defineConfig([
   ...compat.extends("next/core-web-vitals"),
   ...compat.extends("next/typescript"),
+  // Rule overrides — each one justified, not blanket-suppressed.
+  {
+    rules: {
+      // `ignoreRestSiblings: true` is the exact semantic for the destructuring
+      // idiom used in `src/app/api/contacts/[id]/route.ts`:
+      //
+      //     const { tags, ...contactData } = body;
+      //
+      // `tags` is NOT unused. It is destructured specifically so it is excluded
+      // from `contactData`, because `tags` is a relation on Contact rather than a
+      // scalar column and must never reach `prisma.contact.update({ data })`.
+      // Silently dropping it is the whole point of the line.
+      //
+      // Without this flag the rule reports a false positive and the natural
+      // "fix" is either deleting the destructuring (which then PASSES `tags`
+      // through to the update and breaks the query) or sprinkling eslint-disable
+      // comments at every call site. The rule flag is the correct layer to fix it
+      // at: it teaches the linter the idiom instead of papering over one site.
+      //
+      // Scope note: this only relaxes vars bound *next to a rest property*. A
+      // genuinely unused variable that is not part of a rest-sibling destructuring
+      // is still reported.
+      "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

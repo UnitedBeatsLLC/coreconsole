@@ -112,3 +112,36 @@
 - [ ] Open WebRTC websocket endpoints for bi-directional audio streams.
 - [ ] Connect the upcoming LEADG AI voice dialer architecture.
 - [ ] Complete frontend visual verification using Playwright.
+
+## Dashboard Consolidation (quantified 2026-12-08 via `knip`)
+
+The dashboard fragmentation noted in ROADMAP is now **measured**, not estimated:
+`knip` reports **28 unused files**, of which **24 are `src/components/*.tsx`** out of
+33 on disk. These are components that exist and compile but are never imported by any
+page — features built and then never wired into the UI.
+
+Representative orphans (see `npx knip` for the full list):
+`AgentAuditPanel`, `ApprovalQueue`, `AssistantPanel`, `CampaignManager`, `ContactList`,
+`CoworkDashboard`, `EngineSelector`, `HelpCenter`, `HelpChat`, `HyperNexusConsole`,
+`HyperNexusDashboard`, `HyperNexusGuide`, `ListingStatusPanel`, `OnboardingTour`,
+`PipelineBoard`, `PropertyManager`, `SegmentsPage`, `SwarmConsole`, `TaskManager`.
+
+Decision for now: **do not delete them.** The directive is nondestructive cleanup, and
+these represent real feature work. The task is to either mount them in a consolidated
+dashboard or archive them with a note saying what they were for — not to silently drop
+work.
+
+- [ ] Decide per component: mount in the unified dashboard, or archive with intent notes.
+- [ ] Reduce the 33 → the set that is genuinely reachable from navigation.
+- [ ] Add a `knip` check to CI so a component that stops being imported is noticed
+      immediately, not months later.
+
+## Dependency hygiene (2026-12-08)
+
+Two phantom dependencies found — imported but never declared, working only via hoisting
+from another package's transitive tree. Both fixed (`@eslint/eslintrc`, `dotenv`).
+
+- [ ] Wire `resend` / `twilio` for real delivery (the stubs are ready; the packages are
+      pre-declared so this is a code edit, not a deploy-time install).
+- [ ] Keep `knip` exemptions in `knip.jsonc` commented. A bare `ignoreDependencies`
+      list is what a future maintainer will "clean up" into a broken build.

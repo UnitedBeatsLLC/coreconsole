@@ -30,6 +30,11 @@ const PUBLIC_PATHS = [
   '/api/auth/reset-password',
   '/api/auth/verify-email',
   '/api/mcp',
+  // Public liveness/readiness probe. Health checks cannot carry a session cookie,
+  // and this route deliberately returns no sensitive data — see the file for the
+  // disclosure contract it must keep. Adding it here is a conscious decision, not
+  // an oversight: without it, infrastructure has nothing to probe.
+  '/api/health',
   '/api/webhooks/mls',
 ];
 

@@ -22,9 +22,12 @@ const nextConfig: NextConfig = {
 
   // Pin Turbopack root to this app: without it Next walks up past the
   // submodule boundary, infers the parent CRM repo as workspace root, and
-  // never discovers src/proxy.ts — the deployed build shipped with an EMPTY
-  // middleware manifest, so the JWT auth guard never ran (pages + contact
-  // APIs public). Same fix as foreclosureworkflow 357b3eb / leadcaller.
+  // never discovers the middleware file — the deployed build shipped with an
+  // EMPTY middleware manifest, so the JWT auth guard never ran (pages + contact
+  // APIs public). The file was originally named `src/proxy.ts`, which is not a
+  // Next.js convention name and compounded the discovery failure; it is now
+  // `src/middleware.ts` (commit dfb072c). Same fix as foreclosureworkflow
+  // 357b3eb / leadcaller.
   turbopack: {
     root: __dirname,
   },

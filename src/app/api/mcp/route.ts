@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { handleMCPRequest } from '@/lib/mcp/server';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -28,39 +28,51 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Authenticate via session cookie or bearer token
-  let session;
+  // JSON-RPC error envelope. MCP clients cannot parse a plain REST 401 body, so
+  // every failure on this route must be shaped as a JSON-RPC error object.
+  const rpcError = (code: number, message: string, status: number) =>
+    NextResponse.json({ jsonrpc: '2.0', id: null, error: { code, message } }, { status });
+
+  // Authenticate via session cookie OR bearer token. Both paths must resolve to a
+  // BROKERAGE-BOUND principal, because every tool on this surface scopes its queries
+  // by `brokerageId`.
   const authHeader = request.headers.get('authorization');
 
-  if (authHeader?.startsWith('Bearer ')) {
-    const token = authHeader.slice(7);
+  // Extract the token up front rather than asserting `authHeader!` inside the branch.
+  // The assertion would be "obviously safe" because the guard implies non-null — which
+  // is exactly how the `brokerageId!` bug below survived review. This patch should not
+  // reintroduce an unchecked assertion while removing the one that leaked tenant data.
+  const bearerToken = authHeader?.startsWith('Bearer ')
+    ? authHeader.slice('Bearer '.length)
+    : null;
+
+  // Built here rather than per-branch so both principals end up with one shape, and
+  // so `brokerageId` is a verified non-empty string in both cases (see below).
+  let session: { brokerageId: string; agentId?: string };
+
+  if (bearerToken !== null) {
     const expected = process.env.MCP_TOKEN;
-    if (!expected || token !== expected) {
-      return NextResponse.json(
-        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Invalid MCP token' } },
-        { status: 401 }
-      );
+    if (!expected || bearerToken !== expected) {
+      return rpcError(-32001, 'Invalid MCP token', 401);
     }
     // Token auth: resolve brokerage from token (single-brokerage dev mode)
     const firstAgent = await import('@/lib/db/prisma').then((m) =>
       m.default.agent.findFirst({ select: { id: true, brokerageId: true } })
     );
     if (!firstAgent) {
-      return NextResponse.json(
-        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'No brokerage found' } },
-        { status: 404 }
-      );
+      return rpcError(-32001, 'No brokerage found', 404);
     }
     session = { brokerageId: firstAgent.brokerageId, agentId: firstAgent.id };
   } else {
-    const s = await getSession();
-    if (!s) {
-      return NextResponse.json(
-        { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } },
-        { status: 401 }
-      );
-    }
-    session = { brokerageId: s.brokerageId!, agentId: s.agentId };
+    // The guard narrows `brokerageId` to a non-empty string and FAILS CLOSED
+    // otherwise. This route previously did `brokerageId: s.brokerageId!` — a
+    // non-null assertion on an OPTIONAL field. When it was absent, the resulting
+    // `where: { brokerageId: undefined }` made Prisma drop the filter entirely and
+    // every tool returned ALL tenants' data. The `!` suppressed the exact check that
+    // would have caught it.
+    const auth = await requireBrokerageSession((message) => rpcError(-32001, message, 401));
+    if (auth instanceof NextResponse) return auth;
+    session = { brokerageId: auth.session.brokerageId, agentId: auth.session.agentId };
   }
 
   let body: { method?: string; params?: Record<string, unknown>; id?: number | string | null };
