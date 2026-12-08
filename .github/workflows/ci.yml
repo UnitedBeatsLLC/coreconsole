@@ -1,0 +1,121 @@
+# CI — every gate we have been running by hand, on every PR and push to main.
+#
+# WHY THIS FILE EXISTS: recent releases were verified locally with ad-hoc
+# commands (eslint, tsc --noEmit, vitest run, next build) that only ran
+# because someone remembered to run them. Nothing enforced them.
+#
+# That is also how a silent regression nearly shipped in v0.14.18: an
+# upstream .gitignore listed dev.db, which would have dropped the seeded
+# database from later commits while `git status` stayed green. A build
+# gate cannot catch that — only an explicit repo-state check can, so it
+# is a separate job below.
+#
+# NOTE ON NODE_OPTIONS: the local workstation needs --tls-max-v1.2 for
+# npm because its network path rejects TLS 1.3. That is a property of
+# this machine, NOT of the project, so it is deliberately absent here.
+# Baking it into CI would encode a local workaround as a project rule.
+
+name: CI
+
+# Least privilege: this workflow only needs to read the repo. Declaring it
+# explicitly (rather than inheriting the default token scope) is what zizmor's
+# `excessive-permissions` check looks for, and it limits the blast radius if a
+# third-party action below were ever compromised.
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Both jobs run in parallel. `concurrency` cancels a stale run when a PR
+# is force-pushed, rather than burning a runner on a superseded commit.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Prisma's generated client is required before `tsc` can type-check
+      # anything importing `@prisma/client`. Skip this and the type gate
+      # fails for reasons unrelated to the diff under review.
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  repo-hygiene:
+    name: Repository state invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # Catches the exact v0.14.18 class of bug: a tracked file quietly
+      # becoming ignored. `git status` looks clean in that case, because
+      # the file is still in the index — nothing else reports it.
+      #
+      # MUST be `ls-files -ci`: `-i` alone is an error, and an earlier
+      # draft used `ls-files -vi --exclude-standard`, which failed with
+      # "must be used with either -o or -c" and produced empty output.
+      # The guard then reported OK unconditionally — worse than having no
+      # guard at all. `git ls-files -vi` is the *invert* flag, not
+      # "verbose"; the check itself was never being run.
+      - name: No tracked file is silently ignored
+        run: |
+          set -euo pipefail
+          ignored="$(git ls-files -ci --exclude-standard)"
+          if [ -n "$ignored" ]; then
+            echo "::error::Tracked files are ignored by .gitignore."
+            echo "::error::They will silently stop being committed while"
+            echo "::error::git status stays clean:"
+            echo "$ignored"
+            echo
+            echo "If a database or memory/session doc it must stay"
+            echo "tracked (project directive). If a real build artifact,"
+            echo "git rm --cached it instead."
+            exit 1
+          fi
+          echo "OK: no tracked file is ignored."
+
+      # The version is sourced from VERSION.md alone. These must never
+      # disagree, or the changelog and the app report different numbers.
+      - name: Version strings agree
+        run: |
+          set -euo pipefail
+          v="$(tr -d '[:space:]' < VERSION.md)"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$v" != "$pkg" ]; then
+            echo "::error::VERSION.md ($v) != package.json ($pkg)"
+            exit 1
+          fi
+          if ! grep -q "## \[$v\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry for $v"
+            exit 1
+          fi
+          echo "OK: VERSION.md, package.json and CHANGELOG.md say $v."

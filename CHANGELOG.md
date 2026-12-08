@@ -8,6 +8,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.19] — 2026-12-08
+
+### Added — CI (`.github/workflows/ci.yml`)
+
+Nothing enforced the gates we have been running by hand. `eslint`, `tsc --noEmit`,
+`vitest run` and `next build` only ran when someone remembered to run them.
+
+Two jobs:
+
+**`checks`** — install, `prisma generate`, lint, type-check, tests, build. Prisma
+generation runs first on purpose: without the generated client, `tsc` fails for reasons
+unrelated to the diff under review.
+
+**`repo-hygiene`** — repository invariants that a build gate cannot see:
+- *No tracked file is silently ignored.* This is the exact v0.14.18 bug: an upstream
+  `.gitignore` listed `dev.db`, which would have dropped the seeded database from
+  future commits while `git status` stayed green.
+- *Version strings agree* across `VERSION.md`, `package.json` and `CHANGELOG.md`.
+
+`NODE_OPTIONS=--tls-max-v1.2` is deliberately **not** in the workflow. It is a property
+of this workstation's network path, not the project; encoding it in CI would turn a
+local workaround into an apparent project requirement.
+
+### Caught my own broken check before it shipped
+
+My first draft used `git ls-files -vi --exclude-standard`. That command **fails** —
+`-i` requires `-o` or `-c` — with `fatal: ls-files -i must be used with either -o or
+-c`, and it emits empty output. The guard therefore reported "OK" unconditionally.
+A check that cannot fail is worse than no check, because it manufactures confidence.
+
+Two things are worth recording:
+- `git ls-files -v` is *verbose*, not "verify"; `-i` is the **invert/ignored** filter.
+  The correct form for tracked-but-ignored files is `git ls-files -ci`.
+- The error surfaced in my own test harness as a passing result. It only became visible
+  because I read the command output instead of the summary line.
+
+The fix is verified with a **positive control**: created a real violation (a file both
+tracked and ignored), confirmed the check reports it, then removed it and confirmed the
+repo is clean. An unproven guard is not a guard.
+
+Also hardened per zizmor: explicit `permissions: contents: read` so the workflow does
+not inherit the default token scope.
+
 ## [0.14.18] — 2026-12-08
 
 ### Merged upstream WIP, and caught it untracking the database
