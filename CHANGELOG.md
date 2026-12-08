@@ -8,6 +8,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.18] — 2026-12-08
+
+### Merged upstream WIP, and caught it untracking the database
+
+`origin/main` had moved ahead with a retained WIP: a small standalone SPA prototype
+(`server.js` + `public/`), a `start:proto` script, and `BUSINESS_PLAN.md`. Merged in
+full — it is additive and opt-in (`npm run start:proto` on its own port), so it does
+not touch the Next.js app. `public/` is Next's static-asset directory; the prototype's
+`index.html` lands at `/aicrm/index.html` and never shadows the app's own routes.
+
+**The `.gitignore` it carried would have silently untracked `dev.db`.** It listed
+`dev.db` alongside the SQLite sidecars. That contradicts the standing rule that
+databases stay in git, and it would not have failed loudly: `git status` stays clean
+because the file is already in the index, so the seeded demo database would simply stop
+appearing in future commits. Discovered on inspection before it could do damage.
+
+Corrected so that only the genuinely volatile files are ignored:
+- **`dev.db` — tracked** (430 KB seeded demo database), as the directive requires.
+- `dev.db-journal` / `dev.db-shm` / `dev.db-wal` — still ignored, and should be: the
+  journal is a rollback log and the sidecars are meaningless outside a running process
+  and can corrupt a fresh checkout.
+
+Verified after the merge: `dev.db` still tracked, `tsc` clean, **all 59 tests pass**,
+build green (21.6 s, 54/54 pages).
+
 ## [0.14.17] — 2026-12-08
 
 ### Corrected — I was about to "fix" a deliberate choice

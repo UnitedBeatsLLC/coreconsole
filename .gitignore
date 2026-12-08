@@ -7,8 +7,14 @@
 .env*
 !.env.example
 
-# Local database (development)
-dev.db
+# SQLite transient sidecars — genuinely volatile, must NOT be tracked: the journal is
+# a rollback log; -shm/-wal are shared-memory and write-ahead-log files that are
+# meaningless outside the running process and can corrupt a fresh checkout.
+#
+# dev.db ITSELF IS DELIBERATELY TRACKED (project directive: databases and
+# session/memory docs stay in git). Do not add `dev.db` here — an earlier merge tried
+# to, which would have silently dropped the seeded demo database from future commits
+# while `git status` still looked clean.
 dev.db-journal
 dev.db-shm
 dev.db-wal
