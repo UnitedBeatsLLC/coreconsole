@@ -8,6 +8,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.7] — 2026-12-08
+
+### Fixed (P0 — cross-tenant reads across 10 more routes)
+- **12 remaining `session.brokerageId!` non-null assertions**, in 10 files: `assistant`,
+  `communications`, `hypernexus`, `hypernexus/workflows`, `leads/[id]`, `listings/sync`,
+  `pipelines`, `properties`, `secrets`, `team`. Same failure mode fixed in 0.14.6 for
+  the MCP surface: `brokerageId` is **optional** on `SessionPayload`, so when a session
+  had no brokerage bound, `where: { brokerageId: undefined }` made Prisma **drop the
+  filter** and the handler read **every tenant's** rows. `secrets`, `team`, `properties`
+  and `pipelines` are the sensitive ones.
+- All 18 handlers in those files now go through `requireBrokerageSession()`, which
+  **fails closed** and narrows `brokerageId` to a non-empty `string` in the type. Every
+  `!` became unnecessary and was removed — the compiler now rejects regressions.
+- A repo-wide sweep confirms **zero remaining `brokerageId!`** in code (only the
+  explanatory comments in `mcp/route.ts` mention it) and **zero `?? ''` / `|| ''`
+  tenant fallbacks**.
+
+### Fixed (defensive)
+- `assistant/route.ts` called `new URL(request.url)` **outside** its `try` in both GET
+  and POST, so a malformed URL would escape as an unhandled 500 instead of the
+  handler's clean error envelope. Moved inside the guard in both.
+
+### Tooling
+- **`scripts/migrate-tenant-guard.mjs`** — the scripted transform used for this pass.
+  Kept because it documents the exact invariant and refuses to proceed on any file it
+  cannot fully account for, so a shape it doesn't recognise becomes a loud failure
+  rather than a silent half-migration. It is scaffolding, not part of the build.
+  (Its first version had inverted accounting — it counted the *import line* as a
+  leftover `getSession` reference and so refused to swap imports. Caught by running it
+  and reading the output rather than trusting the exit code.)
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint .` exit 0 (3 unused-binding warnings introduced by
+  the migration were removed — handlers that authenticate but never read the session
+  now simply don't bind it).
+- `next build` exit 0, 52 pages, type+lint validation ran, 0 OOM / 0 warnings.
+- Unauthenticated requests return **401** across `vault`, `router`, `assistant`, `team`,
+  `secrets`, `pipelines`, `properties`, `contacts`; `mcp` returns 405 on GET (POST-only,
+  correct). `/api/health` returns 200 publicly with `checks.database: "ok"`.
+
+### Known gap — deploy path
+- `next start` warns **`"next start" does not work with "output: standalone"`** and
+  tells us to use `node .next/standalone/server.js`. It currently boots anyway, which
+  is luck rather than a supported path. Flagged, not silently relied on.
+
 ## [0.14.6] — 2026-12-08
 
 ### Fixed (P0 — cross-tenant read on the MCP surface)

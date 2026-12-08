@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import {
   nextBestAction,
   getNudges,
@@ -16,15 +16,21 @@ import {
  * POST /api/assistant?action=cma|enrich
  */
 export async function GET(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
 
-  const action = new URL(request.url).searchParams.get('action') || 'digest';
-  const brokerageId = session.brokerageId!;
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
+
+  const brokerageId = session.brokerageId;
 
   try {
+    // Parsed inside `try`, not before it. `new URL()` throws on a malformed input, and
+    // a throw outside the guard would surface as an unhandled 500 instead of this
+    // handler's clean error envelope. `request.url` is a valid URL in practice — the
+    // point is that the failure mode is a 400, not a crash, if that ever stops holding.
+    const action = new URL(request.url).searchParams.get('action') || 'digest';
+
     switch (action) {
       case 'digest':
         return NextResponse.json({ digest: await dailyDigest(brokerageId) });
@@ -49,15 +55,19 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
 
-  const action = new URL(request.url).searchParams.get('action') || 'cma';
+  if (auth instanceof NextResponse) return auth;
+
+
   const body = await request.json().catch(() => ({}));
 
   try {
+    // Same reasoning as the GET handler above: `new URL()` throws on malformed input,
+    // so it belongs inside the guard where a throw becomes a clean 4xx rather than an
+    // unhandled 500 escaping the route.
+    const action = new URL(request.url).searchParams.get('action') || 'cma';
+
     switch (action) {
       case 'cma':
         if (!body.propertyId) {

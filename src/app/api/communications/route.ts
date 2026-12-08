@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { sessionTenantId } from '@/lib/auth/tenant';
 import { triggerWorkflows } from '@/lib/hypernexus/workflows';
 
@@ -11,10 +11,11 @@ import { triggerWorkflows } from '@/lib/hypernexus/workflows';
  * Example: a lead replies "Yes" → workflow updates their stage to Hot.
  */
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   try {
     let __body;
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     // Trigger HyperNexus workflows
     const workflowResult = await triggerWorkflows({
       event: 'communication_received',
-      brokerageId: session.brokerageId!,
+      brokerageId: session.brokerageId,
       contactId,
       leadId: contact.leads?.[0]?.id,
       data: { body, channel: channel || 'sms' },

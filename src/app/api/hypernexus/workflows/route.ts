@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { sessionTenantId } from '@/lib/auth/tenant';
 import { triggerWorkflows, TRIGGER_EVENTS } from '@/lib/hypernexus/workflows';
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
 
   // BUGFIX: `where: { tenantId: session.brokerageId }` compared a Tenant.id column
   // against a Brokerage.id value — different id spaces, so this returned nothing and
@@ -43,10 +43,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
 
   try {
     let body;
@@ -122,17 +122,18 @@ export async function POST(request: NextRequest) {
  * Test a workflow against a sample payload (without persisting side effects).
  */
 export async function PATCH(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   try {
     const { workflow } = await request.json();
     // Only test with provided actions/condition — never persist
     const result = await triggerWorkflows({
       event: workflow.triggerEvent,
-      brokerageId: session.brokerageId!,
+      brokerageId: session.brokerageId,
       contactId: workflow.contactId,
       leadId: workflow.leadId,
       data: workflow.data || {},

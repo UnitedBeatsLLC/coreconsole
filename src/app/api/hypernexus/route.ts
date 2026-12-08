@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { executeCommand } from '@/lib/hypernexus/engine';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   const rl = rateLimit({
     limit: 30,
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     const result = await executeCommand(
       command,
       {
-        brokerageId: session.brokerageId!,
+        brokerageId: session.brokerageId,
         agentId: session.agentId,
       },
       { useLLMFallback: useLLM !== false }
