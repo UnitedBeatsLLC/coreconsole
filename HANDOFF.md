@@ -1,3 +1,97 @@
+# HANDOFF — 2026-12-08 (Session 7) — v0.14.20
+
+> **Successor models start here.** This supersedes the Session 6 handoff below it,
+> which covers v0.14.1. Read this section first, then the older one for the tenant-
+> scoping history.
+
+## Where things stand
+
+`main` in sync with `origin/main` at **v0.14.20**. Build green (21.6s, 54/54 pages),
+`tsc` clean, `eslint` clean, **59/59 tests** passing. CI now enforces all of it on
+every PR (`.github/workflows/ci.yml`).
+
+## The two bugs that mattered most this session — both were invisible to reason
+
+**1. The build hung, and it was not the code.** `next build` AND `next dev` froze
+deterministically right after `Environments: .env` with idle CPU and flat memory. It
+looked exactly like our regression: deterministic, survived priority changes and cache
+clears, and began right after our database work.
+
+Root cause: **Windows Search (`SearchHost.exe`) held an open handle on
+`.next/standalone/dev.db`** — a 0-byte artifact of an earlier DB-path bug. Windows
+Search indexes `.db` files. Every build blocked trying to clean `.next`.
+
+How it was isolated (each a measurement, not a hunch):
+- identical stall at BelowNormal AND Normal priority -> not CPU starvation
+- a scratch Next app carrying our **real `src/`** compiled in 3.5s -> not our source
+- `.env`, `tsconfig.json`, `src/app` layout each added to scratch, all fine
+- **THE TELL: `mv .next` failed with "Permission denied"** = a locked file, not a hang
+
+**Lesson: when a build "hangs", check for a locked file in the output directory before
+suspecting code.** Hardened afterwards: `.gitignore` covers `/.next*/` and eslint
+ignores `.next*/**` (linting generated bundles produced false findings on minified
+code with no counterpart in `src/`).
+
+**2. The OAuth callback redirected users to a 404.** Closing a test-coverage gap found
+it. The callback builds redirects with `new URL('/...', request.url)`, and **Next.js
+`basePath` does not rewrite hand-built absolute URLs**. Every social-connect outcome
+sent the user to `/?socialError=...`, outside the mounted app. `GET /` answers 404.
+Fixed with `withBasePath()` from the new `src/lib/base-path.ts` — the middleware had
+already been bitten by this and kept a *private* copy of `BASE_PATH`, which is exactly
+how the next occurrence got missed.
+
+## Corrections to earlier reporting (carry these forward)
+
+- **3007 vs 3010 is NOT drift.** I reported it as drift twice. 3007 is the dev port
+  (moved off 3001 to avoid LeadG); 3010 is production. They are labelled in
+  `DEPLOY.md`. Do not merge them.
+- **Build validation was already ON.** I repeated "turn it back on" from the roadmap
+  without checking `next.config.ts`, where the answer sat in a comment block I had
+  already read. `git log -S` and reading the file beat trusting a note.
+- **`git ls-files -v` is verbose, not "verify".** My first CI guard used `-vi`, which
+  *fails* (`-i` needs `-o`/`-c`) and emits empty output — so the check reported OK
+  unconditionally. A guard that cannot fail manufactures confidence. Verified the fix
+  with a **positive control** (created a real violation, saw it detected, removed it).
+
+## Real findings worth keeping
+
+- `/api/inngest` 500'd on fresh install: Inngest SDK defaults to **cloud mode** and
+  needs `INNGEST_DEV=1` (local) or `INNGEST_SIGNING_KEY` (prod). Now in `.env.example`.
+- `verifySessionToken` did `payload as unknown as SessionPayload` — trusting arbitrary
+  JWT claims. Replaced with a type guard; malformed claims now fail like a forged
+  signature. Same class fixed in `hypernexus/client.ts`.
+- `GET /api/tasks/[id]` was missing while every other `[id]` route had the full trio.
+- `DEPLOY.md` pointed at `prisma/dev.db`, **which does not exist** (real DB is `dev.db`
+  at project root). That stale path is how you re-create the empty-database bug.
+- An upstream merge carried a `.gitignore` listing `dev.db`, which would have silently
+  untracked the seeded database while `git status` stayed clean. Caught on inspection.
+
+## Still open
+
+- **~35 routes hand-roll `getSession()`** — consolidate onto `requireSession()`
+  (`src/lib/auth/session-guard.ts`). The largest remaining consistency gap.
+- **SHA-pin the GitHub Actions** in `.github/workflows/ci.yml` (zizmor `unpinned-uses`).
+  Needs a real lookup — do not guess SHAs.
+- **Browser-driven CRUD across all 27 dashboard sub-tabs** (rendering is verified,
+  create/update/delete per sub-tab is not). See `QA.md` for exact remaining gaps.
+- **4 benign `as unknown as` casts** remain (window global, mock data,
+  `hypernexus/workflows.ts`).
+- **Delivery providers** (`src/lib/delivery/{resend,twilio}.ts`) are stubs — need creds.
+- **Edge CDP `:9222` unavailable** — the user's Edge runs without the debug flag. The
+  directive's dual-agent Muse.ai audit has therefore NOT been run. Do not post into a
+  Muse.ai thread without being told which one is this project's.
+
+## Things a successor will trip over
+
+- npm needs `NODE_OPTIONS=--tls-max-v1.2` **on this workstation only** (its network
+  rejects TLS 1.3). Deliberately absent from CI — do not add it there.
+- Long builds run at **BelowNormal** priority to keep the workstation responsive.
+- `dev.db` is **deliberately tracked** (project directive). Only `dev.db-journal`,
+  `-shm`, `-wal` are ignored.
+- Demo login: `demo@aicrm.com` / `demo-password`. The script's own password is
+  `demo-password`, not `Demo1234!`.
+- Port 3000 and 3106 are **RealEstateCRM, not this project** — never touch them.
+
 # HANDOFF — 2026-12-06 (Session 6)
 
 > **Successor models start here.** The previous handoff in this file described v0.4.0
