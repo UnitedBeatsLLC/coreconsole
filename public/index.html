@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AICRM — Muse Runs The Office</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="saveWarning" class="save-warning" hidden>⚠ Could not save in this browser — your latest change may be lost on refresh.</div>
+<header class="topbar">
+  <div>
+    <h1>AICRM</h1>
+    <p class="sub">Muse runs the office · 24/7 role-clone agents</p>
+  </div>
+  <div class="business">
+    <label>Business <input id="bizName" value="Northside Plumbing"></label>
+    <label>Industry — fits any business
+      <select id="bizTrade"><option>Plumbing</option><option>Electrical / trades</option><option>Cleaning</option><option>Health / dental / salon</option><option>Real estate</option><option>E-commerce / retail</option><option>Hospitality</option><option>Professional services</option><option>Creator / education</option><option>Agency / B2B sales</option><option>Any other business</option></select>
+    </label>
+    <button id="pauseAll" class="danger">Pause all agents</button>
+  </div>
+</header>
+
+<p class="ecosystem">Built to work with <b>Meta</b> (Facebook · Instagram · WhatsApp) · <b>Google Gemini</b> &amp; Google Business/Ads · <b>OpenAI</b> · Muse — leads, ads &amp; social in one system. <span class="note">Partner badges shown only once enrolled in each partner program.</span></p>
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="dashboard">Dashboard</button>
+  <button class="tab" data-tab="growth">Free Growth Plan</button>
+  <button class="tab" data-tab="leads">Leads &amp; Contacts</button>
+  <button class="tab" data-tab="pipeline">Pipeline</button>
+  <button class="tab" data-tab="agents">Agent Team</button>
+  <button class="tab" data-tab="workflows">Workflows</button>
+  <button class="tab" data-tab="tasks">Tasks &amp; Approvals <span id="approvalBadge" class="badge" hidden>0</span></button>
+</nav>
+
+<main>
+<section id="dashboard" class="panel active">
+  <div class="kpis">
+    <div class="kpi"><span id="kLeads">0</span><small>Leads this week</small></div>
+    <div class="kpi"><span id="kDeals">0</span><small>Open deals</small></div>
+    <div class="kpi"><span id="kValue">$0</span><small>Pipeline value</small></div>
+    <div class="kpi"><span id="kTasks">0</span><small>Agent tasks done</small></div>
+  </div>
+  <div class="row">
+    <button id="runCycle" class="primary">▶ Run agent cycle now</button>
+    <button id="simulateLead">Simulate new lead (missed call)</button>
+    <button id="exportData">Export my data (JSON)</button>
+    <span id="clock" class="clock"></span>
+  </div>
+  <p class="hint">Your system, your data: export everything anytime and take it anywhere. No lock-in.</p>
+  <h2>Live agent activity — around the clock</h2>
+  <ul id="activity" class="activity"></ul>
+</section>
+
+<section id="growth" class="panel">
+  <h2>Your free Growth &amp; Automation Plan — take it anywhere</h2>
+  <p class="hint">Answer 4 questions. Get a customised plan for your business: pipeline, 24/7 agents, specialised workflows, lead handling &amp; generation, and social media. Download it and build it yourself, hand it to anyone, or let us build and run it for you.</p>
+  <form id="planForm" class="inline-form">
+    <label>Business type <input name="type" required placeholder="e.g. Dental clinic, builder, online store"></label>
+    <label>Main goal
+      <select name="goal"><option>More leads</option><option>Faster lead follow-up</option><option>More bookings / sales</option><option>Fewer no-shows</option><option>Get paid faster</option><option>More reviews &amp; referrals</option><option>Grow social media</option></select>
+    </label>
+    <label>Leads / month <input name="volume" type="number" min="0" value="40"></label>
+    <label>Channels (comma list) <input name="channels" value="Phone, Website, Instagram, Google"></label>
+    <button class="primary" type="submit">Generate my free plan</button>
+  </form>
+  <div class="row"><button id="downloadPlan" disabled>Download plan (.md)</button><button id="copyPlan" disabled>Copy plan</button><span id="planMsg"></span></div>
+  <pre id="planOut" class="plan">Your plan will appear here.</pre>
+</section>
+
+<section id="leads" class="panel">
+  <h2>Add a lead</h2>
+  <form id="leadForm" class="inline-form">
+    <input name="name" required placeholder="Name e.g. Sarah Lee">
+    <input name="phone" placeholder="Phone">
+    <input name="need" required placeholder="Need e.g. Burst pipe, quote">
+    <input name="value" type="number" min="0" value="450" aria-label="Estimated value">
+    <button class="primary" type="submit">Add lead</button>
+  </form>
+  <table><thead><tr><th>Name</th><th>Phone</th><th>Need</th><th>Value</th><th>Status</th><th></th></tr></thead><tbody id="leadRows"></tbody></table>
+</section>
+
+<section id="pipeline" class="panel">
+  <h2>Deal pipeline</h2>
+  <div id="board" class="board"></div>
+</section>
+
+<section id="agents" class="panel">
+  <h2>Your agent team — cloned by role, from the top down</h2>
+  <p class="hint">Built from the owner's SOPs, price list and tone — not a copy of a real person. Pause any agent in one click. Anything above the approval limit stops for a human.</p>
+  <div id="agentCards" class="cards"></div>
+</section>
+
+<section id="workflows" class="panel">
+  <h2>Automation &amp; workflow plug-ins</h2>
+  <p class="hint">Switch a workflow on and the assigned agent runs it 24/7. “Run now” executes one pass and logs it.</p>
+  <div id="workflowRows"></div>
+</section>
+
+<section id="tasks" class="panel">
+  <h2>Coordination — tasks &amp; approvals</h2>
+  <form id="taskForm" class="inline-form">
+    <input name="title" required placeholder="New task e.g. Call supplier about parts">
+    <select name="assignee" id="taskAssignee"></select>
+    <button class="primary" type="submit">Add task</button>
+  </form>
+  <h3>Needs your approval</h3>
+  <div id="approvals"></div>
+  <h3>Task queue</h3>
+  <ul id="taskList" class="tasks"></ul>
+</section>
+</main>
+<footer>Runs locally. Data stays in this browser and exports anytime — no lock-in. Agents in this prototype act on the demo data above; connect Meta, Google, OpenAI/Gemini, phone &amp; email providers at onboarding. “Partner” badges are used only once enrolled in each official partner program.</footer>
+<script src="app.js"></script>
+</body>
+</html>

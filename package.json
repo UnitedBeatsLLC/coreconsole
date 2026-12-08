@@ -1,49 +1,9 @@
 {
-  "name": "next-app",
-  "version": "0.2.1",
+  "name": "aicrm",
+  "version": "0.1.0",
   "private": true,
+  "description": "AI CRM with 24/7 role-clone agents, workflows and coordination for SMBs",
   "scripts": {
-    "dev": "next dev -p 3001",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
-  },
-  "dependencies": {
-    "@libsql/client": "^0.17.4",
-    "@prisma/adapter-libsql": "^7.9.1",
-    "@prisma/adapter-pg": "^7.9.1",
-    "@prisma/client": "^7.9.1",
-    "bcryptjs": "^3.0.3",
-    "inngest": "^4.18.1",
-    "jose": "^6.2.8",
-    "lucide-react": "^1.28.0",
-    "next": "^15.3.4",
-    "pg": "^8.16.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "resend": "^4.6.0",
-    "swr": "^2.3.3",
-    "twilio": "^5.7.0",
-    "zod": "^3.25.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "15.3.4",
-    "prisma": "^7.9.1",
-    "tailwindcss": "^4",
-    "tsx": "^4.19.0",
-    "typescript": "^5",
-    "vitest": "^3.2.0"
+    "start": "node server.js"
   }
 }
