@@ -8,6 +8,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.23] — 2026-12-08
+
+### Maintenance — removed a duplicated tenant-resolution helper
+
+`/api/contacts` carried a **private copy** of `sessionTenantId()` that was
+behaviorally identical to the canonical one in `src/lib/auth/tenant.ts`. Deleted the
+copy and imported the shared implementation.
+
+Why this is not cosmetic: tenant resolution is the single routine that stands between a
+query and a cross-tenant read. Two copies of it means one can drift while the other is
+fixed — and the copy that drifts reintroduces exactly the leak the helper exists to
+prevent, without any test failing. There is now one implementation.
+
+`tsc` clean, `eslint` clean, **all 59 tests pass**, `next build` exits 0 (54/54 pages).
+Verified live: `/api/contacts`, `/api/campaigns`, `/api/audit` all return **200**
+authenticated and **401** unauthenticated.
+
+### Consolidation status
+The auth-guard sweep is now complete for every route that filters on `brokerageId`.
+`/api/campaigns` and `/api/contacts` still use the raw session, but both scope through
+`sessionTenantId()` and do not filter on `brokerageId`, so the undefined-filter hazard
+does not apply to them.
+
 ## [0.14.22] — 2026-12-08
 
 ### Security — continued the session-guard consolidation (5 more handlers)

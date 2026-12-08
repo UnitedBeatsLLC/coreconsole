@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { triggerBackgroundEnrichment } from '@/lib/agents/enrichment';
-import { getSession } from '@/lib/auth/jwt';
+// sessionTenantId comes from lib/auth/tenant.ts — the canonical implementation.
+// This file previously carried a private byte-equivalent copy; two copies of a
+// tenant-resolution routine is exactly how one of them drifts and reintroduces the
+// cross-tenant read this helper exists to prevent.
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 // Tenant scoping comes from the authenticated session (resolved through the
 // session's brokerage -> tenant, same chain the HyperNexus engine uses). This
@@ -9,15 +13,6 @@ import { getSession } from '@/lib/auth/jwt';
 // zero-GUID tenant, so the UI and the NL engine disagreed on the same data
 // ("5 contacts" in a command vs 10 rows on screen — caught rehearsing the Dec-4
 // demo). Real isolation means the query tenant IS the session tenant.
-async function sessionTenantId(): Promise<string | null> {
-    const session = await getSession();
-    if (!session?.brokerageId) return null;
-    const b = await prisma.brokerage.findUnique({
-        where: { id: session.brokerageId },
-        select: { tenantId: true },
-    });
-    return b?.tenantId ?? null;
-}
 
 export async function GET(request: NextRequest) {
     try {
