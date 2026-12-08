@@ -8,6 +8,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.24] — 2026-12-08
+
+### Security — CI supply-chain hardening (`.github/workflows/ci.yml`)
+
+Three changes to the pipeline, all in the "nobody can re-point what runs with our
+secrets" category.
+
+**1. Pinned every action to an immutable commit SHA.** `actions/checkout@v4` and
+`actions/setup-node@v4` were floating major tags. A tag is **mutable** — anyone who can
+push to it controls what code runs in our CI with our `GITHUB_TOKEN`. A commit SHA
+cannot be moved, so the ref is now fixed. The readable version is kept as a comment
+directly above each ref so humans and dependency bots can still tell what it is.
+
+Resolved from the official repos (both tags are lightweight, so the tag SHA *is* the
+commit SHA):
+
+| action | SHA | version |
+|---|---|---|
+| `actions/checkout` | `11d5960a326750d5838078e36cf38b85af677262` | v4.4.0 |
+| `actions/setup-node` | `49933ea5288caeca8642d1e84afbd3f7d6820020` | v4.4.0 |
+
+**2. `persist-credentials: false` on both checkout steps** (zizmor `artipacked`).
+`actions/checkout` writes the `GITHUB_TOKEN` into `.git/config` by default, which means
+any later step — or a compromised build tool invoked by one — can read it and push to
+the repo. We only ever need checkout to *read*. This keeps the token out of the git
+config entirely.
+
+**3. Formatting:** version comments moved onto their own lines so every action ref line
+stays well under the 80-column lint limit. Verified: no line exceeds 80, and the
+workflow parses cleanly as YAML.
+
+### Verified
+- All three action refs are full 40-hex SHAs (checked programmatically, not by eye).
+- Every pin retains a readable `# vX.Y.Z` version comment.
+- `js-yaml` parses the workflow with no errors.
+
 ## [0.14.23] — 2026-12-08
 
 ### Maintenance — removed a duplicated tenant-resolution helper
