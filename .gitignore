@@ -20,6 +20,11 @@
 
 # next.js
 /.next/
+# Any Next build output directory (e.g. `.next-verify`, used while working around a
+# locked `.next`). Build output is never hand-authored source and must never be
+# committed — that is how stale generated bundles get linted and reviewed as if they
+# were code.
+/.next*/
 /out/
 
 # production

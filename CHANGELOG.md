@@ -8,6 +8,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.11] — 2026-12-08
+
+### Fixed — the build was hanging, and it was never our code
+
+`next build` (and `next dev`) froze deterministically right after `Environments: .env`,
+before "Creating an optimized production build", with idle CPU and flat memory — a
+blocking I/O wait, not computation. It looked like our regression and it was not.
+
+**Root cause: Windows Search (SearchHost.exe) held an open handle on
+`.next/standalone/dev.db`** — the 0-byte database artifact left behind by the
+standalone path bug fixed in 0.14.10. Every build blocked trying to clean `.next`
+because that one file was locked by another process. `Move-Item` on it failed with
+"The process cannot access the file because it is being used by another process", and
+the holder resolved to `SearchHost` (PID 20180). Windows Search indexes `.db` files.
+
+This is why it looked so convincing as a code regression: the stall was deterministic,
+survived priority changes and cache clears, and began right after our database work.
+
+**How it was isolated** (each rule-out was a measurement, not a hunch):
+- Not CPU starvation: identical stall at BelowNormal *and* Normal priority.
+- Not our source: a scratch Next app carrying our **real `src/` tree** compiled in 3.5 s.
+- Not `.env`, not `tsconfig.json`, not the `src/app` layout: each added to the scratch
+  app individually, all compiled fine.
+- Not the toolchain: scratch builds ran through to page generation.
+- The tell was `mv .next` failing with Permission denied — a locked file, not a hang.
+
+Building to a fresh `distDir` immediately produced a green build, confirming the
+diagnosis. Once the handle was released the stale tree was removed and the normal
+`distDir` restored.
+
+### Hardened so this cannot recur
+- **`.gitignore`** now covers `/.next*/` — not just `/.next/`. Stale generated build
+  output must never be committed and reviewed as if it were source.
+- **`eslint.config.mjs`** now ignores `.next*/**`. The temporary distDir had been
+  getting linted, producing `no-misleading-boolean-comparison` findings on *minified*
+  bundles with no counterpart in `src/`. Verified: `src/app/api/assistant/route.ts`
+  has no such pattern; the only source matches anywhere are two deliberate
+  `x !== false` default-to-true idioms.
+
+### Verified (authenticated, end to end)
+- Build green with the restored config: **compiled successfully in 37 s, 54/54 pages**.
+- `/aicrm` unauthenticated -> **307** to `/aicrm/login?redirect=%2F` (no dashboard leak).
+- `/api/audit` and `/api/approvals` unauthenticated -> **401**. `/api/health` public by design.
+- **Health now reports the schema it actually sees**: `{"status":"ok","checks":{"database":"ok","schema":"ok"}}`.
+- Demo login succeeds (`demo@aicrm.com`), session cookie set, and an **authenticated
+  GET /aicrm returns 200 with 20 KB of the unified dashboard**, all five tabs present
+  (CRM Core / Growth / AI & Automation / Team & Security / Help). The 23 panels are
+  confirmed wired through `lazy()` imports and code-split per tab.
+
 ## [0.14.10] — 2026-12-08
 
 ### Added — one unified dashboard

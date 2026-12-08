@@ -59,6 +59,12 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Any build output directory. `.next-verify` was a temporary distDir used to work
+    // around a locked `.next` (Windows Search held a handle on a stale standalone DB);
+    // linting generated bundles there produced false "boolean comparison" findings on
+    // minified code that has no counterpart in `src/`. Build output is never
+    // hand-authored source, whatever it is named, so never lint it.
+    ".next*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
