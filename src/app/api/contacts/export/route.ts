@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 function escapeCSV(value: string | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -19,55 +20,56 @@ export async function GET() {
   }
 
   try {
+    // Tenant scoping resolves session -> brokerage -> tenant. (The export
+    // previously filtered `tenantId: session.brokerageId` — a cross-field mixup
+    // that silently exported nothing, and read a pre-split contact shape.)
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const contacts = await prisma.contact.findMany({
-      where: { tenantId: session.brokerageId },
-      include: { leads: true },
+      where: { tenantId: tenantId },
+      include: { leads: true, tags: { include: { tag: true } } },
       orderBy: { createdAt: 'desc' },
     });
 
+    // Columns track the CURRENT schema (Contact lost address/notes fields when
+    // Lead and ContactTag split out; lead facts live on leads[] now).
     const headers = [
       'First Name',
       'Last Name',
       'Email',
       'Phone',
-      'Phone 2',
-      'Address',
-      'City',
-      'State',
-      'ZIP',
+      'Stage',
       'Source',
       'Tags',
-      'Notes',
-      'Is Lead',
-      'Status',
+      'Lead Status',
       'Property Type',
       'Budget Min',
       'Budget Max',
-      'Timeline',
       'Created At',
     ];
 
-    const rows = contacts.map((c) => [
-      escapeCSV(c.firstName),
-      escapeCSV(c.lastName),
-      escapeCSV(c.email),
-      escapeCSV(c.phone),
-      escapeCSV(c.phone2),
-      escapeCSV(c.address),
-      escapeCSV(c.city),
-      escapeCSV(c.state),
-      escapeCSV(c.zip),
-      escapeCSV(c.source),
-      escapeCSV(c.tags),
-      escapeCSV(c.notes),
-      c.isLead ? 'true' : 'false',
-      escapeCSV(c.lead?.status),
-      escapeCSV(c.lead?.propertyType),
-      c.lead?.budgetMin?.toString() || '',
-      c.lead?.budgetMax?.toString() || '',
-      escapeCSV(c.lead?.timeline),
-      c.createdAt.toISOString(),
-    ]);
+    const rows = contacts.map((c) => {
+      const lead = c.leads?.[0];
+      return [
+        escapeCSV(c.firstName),
+        escapeCSV(c.lastName),
+        escapeCSV(c.email),
+        escapeCSV(c.phone),
+        escapeCSV(c.stage),
+        escapeCSV(c.source),
+        escapeCSV((c.tags || []).map((t) => t.tag?.name ?? '').filter(Boolean).join('|')),
+        escapeCSV(lead?.status),
+        escapeCSV(lead?.propertyType),
+        lead?.budgetMin?.toString() || '',
+        lead?.budgetMax?.toString() || '',
+        c.createdAt.toISOString(),
+      ];
+    });
 
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
 

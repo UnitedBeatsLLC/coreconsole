@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
+import { sessionTenantId } from '@/lib/auth/tenant';
 import { triggerWorkflows } from '@/lib/hypernexus/workflows';
 
 /**
@@ -10,10 +11,11 @@ import { triggerWorkflows } from '@/lib/hypernexus/workflows';
  * Example: a lead replies "Yes" → workflow updates their stage to Hot.
  */
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   try {
     let __body;
@@ -31,9 +33,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Contact is tenant-scoped (brokerageId left the schema) — resolve the
+    // session's tenant through its brokerage and scope by that.
+    // Tenant comes from the shared resolver (session -> brokerage -> tenant) and
+    // fails CLOSED. The old inline lookup fell back to '' on failure, which either
+    // matched orphaned rows or silently created them. See src/lib/auth/tenant.ts.
+    const tenantId = await sessionTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const contact = await prisma.contact.findFirst({
-      where: { id: contactId, brokerageId: session.brokerageId },
-      include: { lead: true },
+      where: { id: contactId, tenantId: tenantId },
+      include: { leads: true }, // Contact -> Lead is one-to-many since the split
     });
 
     if (!contact) {
@@ -54,9 +65,9 @@ export async function POST(request: NextRequest) {
     // Trigger HyperNexus workflows
     const workflowResult = await triggerWorkflows({
       event: 'communication_received',
-      brokerageId: session.brokerageId!,
+      brokerageId: session.brokerageId,
       contactId,
-      leadId: contact.lead?.id,
+      leadId: contact.leads?.[0]?.id,
       data: { body, channel: channel || 'sms' },
     });
 

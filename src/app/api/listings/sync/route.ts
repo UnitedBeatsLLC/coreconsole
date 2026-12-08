@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { applyListingStatusChange, syncAllListings } from '@/lib/listing-sync';
 import { getListingProvider, listConfiguredProviders } from '@/lib/listing-providers';
 import { LISTING_STATUS_META } from '@/lib/listing-status';
 
 /** Live reporting: recent status changes + current listing-status breakdown. */
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
 
-  const brokerageId = session.brokerageId!;
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
+
+  const brokerageId = session.brokerageId;
 
   const [log, counts, listings] = await Promise.all([
     prisma.listingStatusLog.findMany({
@@ -51,10 +52,11 @@ export async function GET() {
  *   POST { syncAll: true }        → poll the configured MLS provider for every listing
  */
 export async function POST(request: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   const body = await request.json().catch(() => ({}));
 
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.syncAll) {
-    const summary = await syncAllListings(session.brokerageId!);
+    const summary = await syncAllListings(session.brokerageId);
     return NextResponse.json(summary);
   }
 

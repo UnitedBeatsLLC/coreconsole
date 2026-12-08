@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateAgenticContent } from "@/lib/agents/contentCreator";
 import prisma from "@/lib/db/prisma";
+import { tenantForRequest, tenantErrorStatus } from "@/lib/auth/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -10,11 +11,22 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
-    const { tenantId, topic, platforms } = parsed;
+    const { tenantId: requestedTenant, topic, platforms } = parsed;
 
-    if (!tenantId || !topic || !platforms || platforms.length === 0) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    if (!topic || !platforms || platforms.length === 0) {
+      return NextResponse.json({ error: "topic and platforms are required" }, { status: 400 });
     }
+
+    // SECURITY: this used to generate + file posts against any tenantId supplied in
+    // the body (cross-tenant write). Tenant is session-derived now.
+    const auth = await tenantForRequest(requestedTenant);
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
+    }
+    const tenantId = auth.tenantId;
 
     // Call the Agentic Content Creator loop
     const content = await generateAgenticContent(topic);
@@ -49,11 +61,16 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId");
-
-    if (!tenantId) {
-      return NextResponse.json({ error: "tenantId is required" }, { status: 400 });
+    // SECURITY: was `searchParams.get("tenantId")` (cross-tenant read of generated
+    // posts). Session-derived now.
+    const auth = await tenantForRequest(searchParams.get("tenantId"));
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
     }
+    const tenantId = auth.tenantId;
 
     const posts = await prisma.socialPost.findMany({
       where: {

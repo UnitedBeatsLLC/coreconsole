@@ -39,7 +39,18 @@ interface ContactDetail {
   communications: { id: string; channel: string; direction: string; body: string; sentAt: string }[];
 }
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json());
+// SWR's naive fetcher handed a 404 body (e.g. `{error: "Contact not found"}`) to
+// the component as if it were a ContactDetail, so the render crashed on
+// `data.firstName[0]`. Throwing on non-2xx turns that into `error`, which is what
+// the not-found branch below keys on.
+const fetcher = async (url: string) => {
+  const r = await fetch(url);
+  const body = await r.json().catch(() => null);
+  if (!r.ok) {
+    throw new Error(body?.error || `Request failed (${r.status})`);
+  }
+  return body;
+};
 
 const STATUS_COLORS: Record<string, string> = {
   new: 'bg-gray-100 text-gray-700',
@@ -53,7 +64,7 @@ const STATUS_COLORS: Record<string, string> = {
 export default function ContactDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { data, isLoading, mutate } = useSWR<ContactDetail>(
+  const { data, error, isLoading, mutate } = useSWR<ContactDetail>(
     id ? `/api/contacts/${id}` : null,
     fetcher
   );
@@ -63,9 +74,43 @@ export default function ContactDetailPage() {
   });
   const [newActivity, setNewActivity] = useState('');
 
-  if (isLoading || !data) {
+  // Loading takes priority over not-found: while the first fetch is in flight there
+  // is neither data nor an error yet, and that must render a spinner — not a
+  // premature "Contact not found".
+  if (isLoading && !data) {
     return (
       <div className="p-8 text-center text-gray-400">Loading contact...</div>
+    );
+  }
+
+  // NOT-FOUND / ERROR PATH. A deleted, mistyped or never-existed id used to leave
+  // this page on "Loading contact..." and then throw an uncaught
+  // `TypeError: Cannot read properties of undefined (reading '0')` from the avatar
+  // initials. Render a real not-found state instead of a white page.
+  //
+  // The bare `!data` arm is load-bearing for types as well as runtime: it is what
+  // narrows `data` to non-undefined for the rest of this component. A compound like
+  // `(!isLoading && !data)` does NOT narrow, and TypeScript then (correctly) reports
+  // every later `data.x` as possibly-undefined — which is exactly how this looked
+  // the first time it was written.
+  if (error || !data) {
+    return (
+      <div className="max-w-5xl mx-auto p-6 space-y-6">
+        <button
+          onClick={() => router.back()}
+          className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back
+        </button>
+        <div className="bg-surface rounded-xl border border-gray-200 p-10 text-center">
+          <h1 className="text-xl font-semibold text-gray-900">Contact not found</h1>
+          <p className="mt-2 text-sm text-gray-500">
+            {error?.message ||
+              'This contact does not exist, may have been deleted, or the link is wrong.'}
+          </p>
+          <p className="mt-1 text-xs text-gray-400">No changes were made.</p>
+        </div>
+      </div>
     );
   }
 
@@ -144,7 +189,7 @@ export default function ContactDetailPage() {
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center">
               <span className="text-xl font-bold text-blue-700">
-                {data.firstName[0]}{data.lastName[0]}
+                {(data.firstName || '?')[0]}{(data.lastName || '')[0]}
               </span>
             </div>
             <div>

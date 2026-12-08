@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 import { triggerWorkflows } from '@/lib/hypernexus/workflows';
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireBrokerageSession();
+
+  if (auth instanceof NextResponse) return auth;
+
+  const session = auth.session; // narrowed: brokerageId is a non-empty string
 
   const { id } = await params;
 
@@ -23,15 +24,21 @@ export async function PATCH(
     }
     const { status, stageId, pipelineId, score, notes } = body;
 
-    // Verify lead exists and belongs to user's brokerage
+    // Verify lead exists and belongs to the caller's tenant (session ->
+    // brokerage -> tenant; Contact dropped brokerageId in the schema split,
+    // which made this guard a type error and silently invalid include).
+    const b = await prisma.brokerage.findUnique({
+      where: { id: session.brokerageId },
+      select: { tenantId: true },
+    });
     const lead = await prisma.lead.findUnique({
       where: { id },
       include: {
-        contact: { select: { brokerageId: true, id: true } },
+        contact: { select: { tenantId: true, id: true } },
       },
     });
 
-    if (!lead || lead.contact.brokerageId !== session.brokerageId) {
+    if (!lead || lead.contact.tenantId !== b?.tenantId) {
       return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
     }
 
@@ -66,7 +73,7 @@ export async function PATCH(
     // Trigger HyperNexus workflows
     await triggerWorkflows({
       event: 'lead_updated',
-      brokerageId: session.brokerageId!,
+      brokerageId: session.brokerageId,
       contactId: lead.contact.id,
       leadId: id,
       data: { status: status || '', stageId: stageId || '' },

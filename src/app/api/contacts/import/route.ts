@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
+import { sessionTenantId } from '@/lib/auth/tenant';
 
 const CSV_HEADER_MAP: Record<string, string> = {
   'first name': 'firstName',
@@ -124,26 +125,45 @@ export async function POST(request: NextRequest) {
       try {
         const isLead = row['isLead']?.toLowerCase() === 'true' || row['isLead'] === '1';
 
+        // Import maps CSV rows onto the CURRENT schema (the old literal wrote
+        // pre-split fields: brokerageId/phone2/address/notes/isLead/lead — all
+        // gone; lead facts go to leads[], tags become ContactTag joins).
+        // Fail closed: an unresolvable tenant must abort the import, not write rows
+        // under an empty tenant string that no query can find again.
+        const tid = await sessionTenantId();
+        if (!tid) {
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        let tagConnections = {};
+        try {
+          const names = JSON.parse(row['tags'] || '[]');
+          if (Array.isArray(names) && names.length) {
+            tagConnections = {
+              create: names.map((tagName: string) => ({
+                tag: {
+                  connectOrCreate: {
+                    where: { tenantId_name: { tenantId: tid, name: tagName } },
+                    create: { tenantId: tid, name: tagName, color: '#3B82F6' },
+                  },
+                },
+              })),
+            };
+          }
+        } catch { /* unparseable tags column: import without tags */ }
+
         await prisma.contact.create({
           data: {
-            brokerageId: session.brokerageId!,
-            assignedAgentId: session.agentId,
+            tenantId: tid,
+            agentId: session.agentId ?? null,
             firstName,
             lastName,
             email: row['email'] || null,
             phone: row['phone'] || null,
-            phone2: row['phone2'] || null,
-            address: row['address'] || null,
-            city: row['city'] || null,
-            state: row['state'] || null,
-            zip: row['zip'] || null,
             source: row['source'] || null,
-            tags: row['tags'] || '[]',
-            notes: row['notes'] || null,
-            isLead,
+            tags: tagConnections,
             ...(isLead && {
-              lead: {
-                create: {
+              leads: {
+                create: [{
                   status: row['status'] || 'new',
                   propertyType: row['propertyType'] || null,
                   budgetMin: row['budgetMin'] ? parseFloat(row['budgetMin']) : null,
@@ -151,7 +171,7 @@ export async function POST(request: NextRequest) {
                   timeline: row['timeline'] || null,
                   pipelineId: defaultPipeline?.id,
                   stageId: defaultPipeline?.stages[0]?.id,
-                },
+                }],
               },
             }),
           },

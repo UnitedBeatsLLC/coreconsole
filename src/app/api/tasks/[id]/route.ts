@@ -2,6 +2,39 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/jwt';
 
+// GET was missing here while every other `[id]` route (contacts, campaigns,
+// properties, secrets) exposes the full GET/PATCH/DELETE trio. A single task could be
+// created, updated and deleted but never fetched by id, so any consumer needing one
+// record had to pull the whole list and filter client-side.
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  try {
+    // Scoped by agentId exactly like PATCH/DELETE below: a task id belonging to another
+    // agent must 404 rather than leak across the brokerage.
+    const task = await prisma.task.findUnique({
+      where: { id, agentId: session.agentId },
+    });
+
+    if (!task) {
+      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ task });
+  } catch (error) {
+    console.error('Task GET error:', error);
+    return NextResponse.json({ error: 'Failed to fetch task' }, { status: 500 });
+  }
+}
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

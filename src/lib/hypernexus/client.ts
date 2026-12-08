@@ -19,6 +19,27 @@ export interface KernelHealth {
   baseUrl?: string;
 }
 
+/**
+ * Narrow an untrusted HyperNexus response to a KernelHealth, or reject it.
+ *
+ * Same reasoning as the session-token guard in `src/lib/auth/jwt.ts`: this used to be
+ * `res.data as unknown as KernelHealth`, asserting that whatever a third-party process
+ * put on the wire is the shape we hoped for. `kernelFetch`'s error path already returns
+ * `{ error: string }` in `data`, so that cast could hand the caller an object with
+ * `ok: undefined` and let it report a healthy kernel from a failed request. Validating
+ * here means a malformed or hostile response degrades to `null` — the same signal as
+ * unreachable — instead of being believed.
+ */
+function isKernelHealth(value: unknown): value is KernelHealth {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  const optString = v.service === undefined || typeof v.service === 'string';
+  const optVersion = v.version === undefined || typeof v.version === 'string';
+  const optUptime = v.uptimeSec === undefined || typeof v.uptimeSec === 'number';
+  const optBase = v.baseUrl === undefined || typeof v.baseUrl === 'string';
+  return typeof v.ok === 'boolean' && optString && optVersion && optUptime && optBase;
+}
+
 export interface MemoryEntry {
   id?: string;
   namespace?: string;
@@ -65,8 +86,9 @@ async function kernelFetch<T>(
 export async function hypernexusHealth(): Promise<KernelHealth | null> {
   const res = await kernelFetch<KernelHealth>('/health');
   if (!res.ok) return null;
-  // The kernel's /health endpoint returns { ok, service, version, ... } directly
-  return res.data as unknown as KernelHealth;
+  // The kernel's /health endpoint returns { ok, service, version, ... } directly.
+  // Reject rather than cast — see isKernelHealth.
+  return isKernelHealth(res.data) ? res.data : null;
 }
 
 export async function hypernexusMemoryAdd(entry: MemoryEntry) {

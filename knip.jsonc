@@ -1,0 +1,73 @@
+// Knip configuration — dependency / export hygiene checks.
+//
+// FORMAT NOTE: this is `knip.jsonc`, NOT `knip.config.mjs`. Knip only loads
+// `knip.json`, `knip.jsonc`, `knip.js`, `knip.ts`, `knip.config.js`, `knip.config.ts`,
+// or `package.json#knip`. A `knip.config.mjs` file is silently ignored — the tool
+// prints "Create knip.json configuration file" and keeps reporting the exemptions as
+// unused. The `.jsonc` extension is what allows these comments to live here at all.
+//
+// WHY THIS FILE EXISTS: `npx knip` reports a set of "unused dependencies" that are
+// NOT unused. Several would break the build or silently drop a supported runtime path
+// if removed. Each exemption below is justified individually. If you add one, say WHY
+// — an uncommented `ignoreDependencies` entry is exactly what a future maintainer will
+// "clean up".
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+
+  // Next.js App Router convention files are discovered by the framework at runtime,
+  // never imported, so Knip cannot see them as entries on its own.
+  "entry": [
+    "src/**/route.ts",
+    "src/**/page.tsx",
+    "src/**/layout.tsx",
+    "src/middleware.ts",
+
+    "prisma.config.ts",
+    "scripts/**/*.mjs",
+    "scripts/**/*.ts"
+  ],
+
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "prisma/**/*.{ts,prisma}",
+    "scripts/**/*.{mjs,ts}",
+    "*.mjs",
+    "*.ts"
+  ],
+
+  "ignoreDependencies": [
+    // eslint-config-next — LOADED BY NAME, NOT BY IMPORT.
+    // `eslint.config.mjs` uses FlatCompat and writes `compat.extends("next/core-web-vitals")`
+    // and `compat.extends("next/typescript")`, resolving the package by string. There is
+    // no import statement for Knip to see. Deleting this dependency makes `npm run lint`
+    // fail immediately. It is not unused.
+    "eslint-config-next",
+
+    // @libsql/client and pg — PRISMA DRIVER ADAPTERS, SELECTED AT RUNTIME BY THE
+    // DATABASE_URL SCHEME. `prisma/schema.prisma` declares `provider = "prisma-client-js"`;
+    // the adapter is chosen by connection string (`file:./dev.db` -> libsql/SQLite,
+    // `postgresql://` -> pg). The repo deliberately supports both a local SQLite dev
+    // database and a Postgres deployment from one schema. Today's `.env` points at
+    // SQLite, so `pg` looks unused — removing it deletes the Postgres path and the
+    // deploy fails with a missing module only at connect time.
+    "@libsql/client",
+    "pg",
+
+    // resend and twilio — DECLARED FOR THE DELIVERY STUBS.
+    // `src/lib/delivery/resend.ts` and `src/lib/delivery/twilio.ts` keep their SDK
+    // imports commented out behind `// uncomment when wiring real delivery`. The
+    // packages are pre-declared so wiring is a one-line code edit and not a dependency
+    // install during a deploy. Genuinely unused TODAY; a known deliberate state.
+    "resend",
+    "twilio"
+  ],
+
+  "ignore": [
+    // Generated Prisma client — vendored output, not hand-authored source.
+    "src/generated/**",
+    ".next/**",
+    "out/**",
+    "standalone/**",
+    "build/**"
+  ]
+}

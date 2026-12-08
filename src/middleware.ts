@@ -1,0 +1,97 @@
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { jwtVerify } from 'jose';
+
+// NOTE: this guard previously lived in src/proxy.ts, but aicrm is on Next 15
+// where the proxy convention does not exist — the file was never compiled
+// (empty middleware manifest), leaving every page and the contacts API
+// publicly reachable. Next 15 recognizes middleware.ts; the root
+// turbopack pin in next.config.ts keeps discovery inside this app.
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'local-dev-jwt-secret-at-least-32-chars!!'
+);
+
+const COOKIE_NAME = 'aicrm-session';
+
+// Next's basePath rewrites links/router but NOT absolute URLs built with
+// `new URL(...)` — the login redirect must carry the prefix itself (same class
+// as the fetch shim; found by the prewarm tool seeing 404s on logged-out pages).
+// Imported rather than redeclared so the prefix has exactly one home; the social
+// OAuth callback shipped a redirect to `/` and 404'd because it didn't know it.
+import { BASE_PATH } from '@/lib/base-path';
+
+const PUBLIC_PATHS = [
+  '/login',
+  '/register',
+  '/reset-password',
+  '/forgot-password',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/logout',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/verify-email',
+  '/api/mcp',
+  // Public liveness/readiness probe. Health checks cannot carry a session cookie,
+  // and this route deliberately returns no sensitive data — see the file for the
+  // disclosure contract it must keep. Adding it here is a conscious decision, not
+  // an oversight: without it, infrastructure has nothing to probe.
+  '/api/health',
+  '/api/webhooks/mls',
+];
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Allow public paths
+  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+    return NextResponse.next();
+  }
+
+  // Allow static files and Next.js internals
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/favicon.ico') ||
+    pathname.match(/\.(svg|png|jpg|jpeg|gif|ico|css|js)$/)
+  ) {
+    return NextResponse.next();
+  }
+
+  const sessionCookie = request.cookies.get(COOKIE_NAME);
+
+  if (!sessionCookie?.value) {
+    // Redirect API requests to 401, page requests to login
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const loginUrl = new URL(`${BASE_PATH}/login`, request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  try {
+    await jwtVerify(sessionCookie.value, JWT_SECRET);
+    return NextResponse.next();
+  } catch {
+    // Token expired or invalid
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Session expired' }, { status: 401 });
+    }
+    const response = NextResponse.redirect(new URL(`${BASE_PATH}/login`, request.url));
+    response.cookies.delete(COOKIE_NAME);
+    return response;
+  }
+}
+
+export const config = {
+  // `'/'` is listed FIRST and explicitly: the original single regex matcher
+  // (`/((?!_next/static|_next/image|.*\\..*).*)`) compiles to a pattern whose
+  // post-basePath segment is OPTIONAL, and Next.js does not apply it to the bare
+  // basePath root. Empirically verified against a running build: /aicrm/contacts,
+  // /aicrm/dashboard and even /aicrm/nonexistent-page all correctly 307'd to login,
+  // while /aicrm (exactly) returned 200 unauthenticated. Adding the literal root
+  // matcher is the surgical fix; the regex below continues to cover every other
+  // route. The body above still allowlists static assets and Next internals, so
+  // widening coverage here costs nothing.
+  matcher: ['/', '/((?!_next/static|_next/image|.*\\..*).*)'],
+};

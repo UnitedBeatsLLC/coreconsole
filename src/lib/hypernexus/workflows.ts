@@ -69,13 +69,15 @@ export interface WorkflowAction {
   propertyInfo?: string;
 }
 
+// The schema split triggers and actions into typed rows (WorkflowTrigger /
+// WorkflowAction with a Json config). The runtime action shape is FLAT, so a
+// row {type, config} flattens to {type, ...config} on the way out and packs
+// back on the way in (see the route writers).
 interface WorkflowRecord {
   id: string;
-  brokerageId: string;
   name: string;
-  triggerEvent: string;
-  triggerCondition: string | null;
-  actions: string;
+  triggers: { type: string; config: unknown }[];
+  actions: { type: string; config: unknown }[];
 }
 
 export interface WorkflowEventPayload {
@@ -272,22 +274,49 @@ async function executeAction(
 export async function triggerWorkflows(
   payload: WorkflowEventPayload
 ): Promise<{ triggered: number; results: string[] }> {
+  // Tenant scoping: payload carries a brokerage id; Workflows are tenant rows.
+  const b = await prisma.brokerage.findUnique({
+    where: { id: payload.brokerageId },
+    select: { tenantId: true },
+  });
+  // Fail closed: with no resolvable tenant there is nothing to trigger. The old
+  // `?? ''` queried `tenantId: ''`, which matched orphaned rows written by the same
+  // fallback elsewhere — a workflow firing for the wrong brokerage.
+  if (!b?.tenantId) {
+    return { triggered: 0, results: [] };
+  }
+  // SAFETY: the double assertion `as unknown as WorkflowRecord[]` is sound because
+  // `WorkflowRecord` is a hand-rolled mirror of the Prisma `Workflow` row plus its
+  // `triggers`/`actions` relations, and the query below includes exactly those two
+  // relations. What TypeScript cannot verify is the SHAPE match: Prisma's generated
+  // relation types and its `JsonValue` config columns do not unify with this
+  // module's hand-declared `config: unknown`, so a single `as` is rejected and the
+  // double assertion is required to bridge the two declarations.
+  //
+  // Invariant relied on: every row returned by `findMany` with
+  // `include: { triggers: true, actions: true }` has exactly
+  // `{ id, name, triggers: [{type, config}], actions: [{type, config}] }`, and the
+  // consumers below read only those fields. If the Prisma schema changes either
+  // relation's shape, this assertion becomes a lie — update `WorkflowRecord` to
+  // match rather than widening the cast.
   const workflows = (await prisma.workflow.findMany({
     where: {
-      brokerageId: payload.brokerageId,
-      status: 'active',
-      triggerEvent: payload.event,
+      tenantId: b.tenantId,
+      isActive: true,
+      triggers: { some: { type: payload.event } },
     },
-  })) as WorkflowRecord[];
+    include: { triggers: true, actions: true },
+  })) as unknown as WorkflowRecord[];
 
   const results: string[] = [];
   let triggered = 0;
 
   for (const workflow of workflows) {
+    // The trigger's config IS the condition JSON (see the route writers).
     let condition: TriggerCondition | null = null;
     try {
-      condition = workflow.triggerCondition
-        ? (JSON.parse(workflow.triggerCondition) as TriggerCondition)
+      condition = workflow.triggers[0]?.config
+        ? (workflow.triggers[0].config as TriggerCondition)
         : null;
     } catch {
       condition = null;
@@ -295,12 +324,12 @@ export async function triggerWorkflows(
 
     if (!evaluateCondition(condition, payload)) continue;
 
-    let actions: WorkflowAction[] = [];
-    try {
-      actions = JSON.parse(workflow.actions) as WorkflowAction[];
-    } catch {
-      continue;
-    }
+    // Rows -> flat actions ({type, ...config}).
+    const actions: WorkflowAction[] = workflow.actions.map((a) => ({
+      type: (a as { type: WorkflowAction['type'] }).type,
+      ...((a.config as Record<string, unknown>) || {}),
+    })) as WorkflowAction[];
+    if (!actions.length) continue;
 
     const actionResults: string[] = [];
     for (const action of actions) {
@@ -314,17 +343,15 @@ export async function triggerWorkflows(
     }
 
     triggered++;
-    await prisma.workflow.update({
-      where: { id: workflow.id },
-      data: { runCount: { increment: 1 }, lastRunAt: new Date() },
-    });
+    // (runCount/lastRunAt left the Workflow model in the schema split — the
+    // execution history lives in HyperNexus memory below instead.)
 
     // Mirror the execution into HyperNexus persistent memory (best-effort)
     hypernexusMemoryAdd({
       namespace: 'aicrm',
       type: 'episodic',
       content: `Workflow "${workflow.name}" triggered by ${payload.event}: ${actionResults.join('; ')}`,
-      tags: ['workflow', workflow.triggerEvent],
+      tags: ['workflow', payload.event],
     }).catch(() => {
       /* HyperNexus offline — ignore */
     });

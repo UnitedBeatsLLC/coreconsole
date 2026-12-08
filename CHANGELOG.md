@@ -1,7 +1,747 @@
 # Changelog
 
-<<<<<<< HEAD
 All notable changes to the AiCRM project will be documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+> **Backfill note (2026-12-06):** 0.14.2 through 0.14.4 shipped before their changelog
+> entries were written. Reconstructed here from the commit messages and the
+> verification runs recorded at the time, so the log is complete rather than
+> quietly skipping three releases.
+
+## [0.14.17] — 2026-12-08
+
+### Corrected — I was about to "fix" a deliberate choice
+
+`ROADMAP.md` and `STRUCTURE.md` both recorded the port story as *drift*:
+"`package.json` says 3007, `DEPLOY.md` says 3010 — reconcile them." I had repeated that
+framing in two status reports. **It is wrong.** They are two ports for two contexts:
+
+| Context | Port | Defined in |
+|---|---|---|
+| `npm run dev` | **3007** | `package.json` |
+| Production | **3010** | `APP_URL` in `.env` |
+
+3007 is not an oversight — v0.13.1 moved the dev port off 3001 specifically to avoid
+colliding with the LeadG project. "Reconciling" them into one number would have
+re-introduced that collision. The fix is to **label both**, not merge them, so the next
+person (or agent) does not repeat the same mistake.
+
+`DEPLOY.md` now carries the table and the reasoning; `STRUCTURE.md` carries a correction
+rescinding its own earlier note. `ROADMAP.md`'s item is narrowed to the part that is
+genuinely still open — choosing one blessed server entrypoint between `next start` and
+`node .next/standalone/server.js`.
+
+### Fixed — DEPLOY.md pointed at a database that does not exist
+
+The deployment notes said local dev uses `prisma/dev.db`. **There is no `prisma/dev.db`**
+— the database is `dev.db` at the project root. This is the same area as the
+standalone-path bug fixed in 0.14.10, and the stale path is exactly how someone
+re-creates it: follow the doc, make `prisma/dev.db`, and you have a second empty
+database that SQLite created silently.
+
+The entry now names the real path, explains why `prisma.ts` anchors relative `file:`
+URLs to the project root (so `node .next/standalone/server.js`, which runs with cwd
+`.next/standalone`, opens the same file), and points at `GET /api/health`'s
+`checks.schema` as the way to catch a mis-resolved path.
+
+Also updated the base-path entry to name `withBasePath()` from `src/lib/base-path.ts` as
+the single source of truth, replacing the reference to the middleware's private copy.
+
+### Housekeeping
+- `ROADMAP.md`: marked tenant isolation complete — the hardcoded `tenant-123` in
+  `src/app/page.tsx` is gone and the tenant resolves from the verified JWT claim via
+  `src/lib/auth/tenant.ts` (fixed in v0.14.1). It was still listed as open.
+
+## [0.14.16] — 2026-12-08
+
+### Added — `GET /api/tasks/[id]` was missing
+
+Every other `[id]` route (contacts, campaigns, properties, secrets) exposes the full
+GET/PATCH/DELETE trio. Tasks did not: a task could be created, updated and deleted but
+never fetched by id, so any consumer needing one record had to pull the whole list and
+filter client-side. Now consistent with the rest of the API.
+
+Scoped by `agentId` exactly like its PATCH/DELETE siblings — another agent's task id
+returns 404 rather than leaking across the brokerage.
+
+Verified live: 200 for a real task, **404** for an unknown id, **401** unauthenticated.
+
+### Fixed — the HyperNexus health response was asserted, not validated
+
+`hypernexusHealth()` did `res.data as unknown as KernelHealth` — the same class of trust
+gap as the session-token cast removed in 0.14.15, and the same thing the README bans.
+`kernelFetch`'s error path already returns `{ error: string }` in `data`, so the cast
+could hand the caller an object with `ok: undefined` and let it report a healthy kernel
+from a **failed** request. A type guard now rejects malformed responses to `null`, the
+same signal as unreachable.
+
+This leaves 4 remaining `as unknown as` occurrences, all benign and local (window-global
+extension, a mock-data type, and one in `hypernexus/workflows.ts` with its own safety
+rationale documented inline).
+
+### Verified
+- `tsc` clean, `eslint` clean, **all 59 tests pass** (8 files).
+- Build green (19.5 s, 54/54 pages).
+
+## [0.14.15] — 2026-12-08
+
+### Fixed — session tokens were trusted without validation
+
+The project README bans `as unknown as` outright ("a type error you wrote on purpose").
+`verifySessionToken` used one anyway: `return payload as unknown as SessionPayload`.
+That was worse than a rule violation. `jwtVerify` hands back **arbitrary claims**, and
+a double cast declares them to be whatever we wish they were. A token carrying
+`userId: 42` or `role: ["admin"]` would have been believed and flowed into every tenant
+lookup downstream.
+
+Replaced with a real type guard. A malformed claim now fails the same way a forged
+signature does — `null`, unauthenticated — instead of half-working. Unknown extra
+claims are deliberately tolerated so that adding a claim does not invalidate existing
+sessions.
+
+Verified: `tsc` clean, `eslint` clean, **all 59 tests pass** (8 files), and end-to-end
+login → authenticated dashboard → API access still works while unauthenticated requests
+still 307 to login.
+
+### CRUD pass completed (safety-gated)
+Ran create → read → update → verify-persisted → delete → verify-gone against contacts,
+tasks and campaigns using `[QA-AUDIT-TEST]` records. **Zero test records left behind**
+(confirmed by re-query). Contacts complete the full cycle; campaigns likewise.
+
+Two findings, and I want to separate my own error from the product's:
+- The `PATCH → 400` results were **my harness's broken shell quoting**, not the API.
+  Re-tested cleanly: campaign PATCH returns 200 and the change persists.
+- **`/api/tasks/[id]` genuinely lacks GET** — it exports only PATCH and DELETE, while
+  `contacts/[id]`, `campaigns/[id]`, `properties/[id]` and `secrets/[id]` all support
+  the full GET/PATCH/DELETE. Reading a single task by id is not possible through the
+  API. Recorded as an API-completeness gap.
+
+### Known gap — remaining `as unknown as` casts
+Removing the auth-path cast leaves **5 real occurrences** (two further grep hits are
+comment text quoting the pattern). All are pre-existing and outside the auth path:
+`FetchBasePathShim.tsx` (window global), `agents/enrichment.ts` (mock → Prisma JSON),
+`hypernexus/client.ts` (external response → `KernelHealth`), `hypernexus/workflows.ts`.
+The `hypernexus/client.ts` one is the same *class* of trust gap — an external response
+asserted without validation — and should get a type guard next. Not swept up here so
+this release carries exactly one behavioural change.
+
+## [0.14.14] — 2026-12-08
+
+### Fixed — social OAuth callback redirected users to a 404
+
+Closing the `[platform]` coverage gap found a real bug rather than just filling a
+checkbox. The OAuth callback builds its redirects by hand with `new URL('/...',
+request.url)` — and **Next.js `basePath` does not rewrite hand-built absolute URLs**.
+So every outcome of connecting a social account (success *and* each failure) sent the
+user to `/?socialError=...`, outside the mounted app. `GET /` answers **404**. A user
+connecting Facebook or Instagram landed on a dead page and their OAuth result was
+never surfaced.
+
+All six redirects in the route now carry the prefix. Verified against a running
+server: they land at `/aicrm/?socialError=access_denied` and
+`/aicrm/?socialConnected=...`, and that destination now renders instead of 404.
+
+### One source of truth for the URL prefix
+`src/middleware.ts` had already been bitten by exactly this bug and documented it in a
+comment — then carried its own private copy of `BASE_PATH`. The callback didn't know
+the prefix existed. That is how the next occurrence gets missed: duplicated knowledge
+of a mount point. Both now import from the new `src/lib/base-path.ts`, which also
+exports `withBasePath()` so the next hand-built redirect can't silently drop it.
+
+### Coverage now genuinely complete
+The route sweep exercises dynamic segments properly (`[platform]` as well as `[id]`):
+**54/54 routes acceptable.** The callback's own 307 is correct behaviour — it is a
+redirect endpoint.
+
+## [0.14.13] — 2026-12-08
+
+### Verified — the unified dashboard in a real browser
+
+Ran the UI sweep through a real browser against `next start`, not sampled from source.
+Full evidence in `QA.md`.
+
+- **Login flow**: labelled form, session established, and unauthenticated `GET /aicrm`
+  still 307s to `/aicrm/login` — no dashboard leak.
+- **All 5 sections and 27 sub-tabs switch correctly**: CRM Core (6), Growth (6),
+  AI & Automation (7), Team & Security (4), Help & Onboarding (4). Every tab carries a
+  description, per the UI standard.
+- **The lazy-loaded panels genuinely resolve** — the point of the code-split check is
+  that rendering a tab label is not proof the panel works. Verified bodies for Vault
+  ("Secure Vault", Add Secret, and the note that keys are write-only and never echoed),
+  Audit Log (append-only, "Agent Chain of Thought"), and Help Center (FAQ with
+  numbered onboarding steps).
+- **Browser console is clean** — zero errors, zero uncaught exceptions across the whole
+  click-through.
+
+### Added — `QA.md`
+Evidence file recording how to reproduce each sweep and what was actually observed,
+including the gaps that remain rather than reporting a clean sheet:
+- `/api/social/callback/[platform]` is untested (the route harness only substitutes
+  `[id]` segments) — untested, not proven broken.
+- CRUD flows across all 27 sub-tabs are not each exercised end to end.
+- Edge CDP `:9222` was unavailable (the user's Edge runs without the debug flag and
+  restarting their browser is out of scope), so `agent-browser` was used instead.
+
+## [0.14.12] — 2026-12-08
+
+### Fixed — `/api/inngest` returned 500 on a fresh install
+
+First full authenticated sweep of all **54 API routes** (48 clean) surfaced one real
+defect: `GET /api/inngest` answered `500 internal_server_error`. The server log named
+it precisely — *"In cloud mode but no signing key found. For local dev, set the
+`INNGEST_DEV=1` env var."* The Inngest SDK **defaults to cloud mode**, so with no
+signing key configured it cannot initialise and the route throws.
+
+`.env.example` documented every OAuth provider but never mentioned Inngest, so a fresh
+checkout hits this 500 with no hint as to why. It now documents the mutually exclusive
+choices (`INNGEST_DEV=1` locally, `INNGEST_SIGNING_KEY` + `INNGEST_EVENT_KEY` in
+production) and calls out that leaving both unset is the broken state.
+
+Verified: `/api/inngest` now returns **401** (correctly rejecting an unauthenticated
+call) instead of 500, with no regression across the routes that previously passed.
+
+### Route sweep results (authenticated, demo tenant)
+48 of 54 routes clean. The other six were triaged rather than counted:
+- **Four were correct behaviour** — `verify-email`, `hypernexus/kernel/memory`,
+  `hypernexus/tools` and `social/connect` all return `400` naming the exact missing
+  parameter. That is the API working as designed; the sweep's naive classifier called
+  them failures.
+- **One was a harness gap** — `social/callback/[platform]` was not exercised because
+  the sweep only substituted `[id]` dynamic segments. Not a product defect.
+- **One was the real bug** above.
+
+## [0.14.11] — 2026-12-08
+
+### Fixed — the build was hanging, and it was never our code
+
+`next build` (and `next dev`) froze deterministically right after `Environments: .env`,
+before "Creating an optimized production build", with idle CPU and flat memory — a
+blocking I/O wait, not computation. It looked like our regression and it was not.
+
+**Root cause: Windows Search (SearchHost.exe) held an open handle on
+`.next/standalone/dev.db`** — the 0-byte database artifact left behind by the
+standalone path bug fixed in 0.14.10. Every build blocked trying to clean `.next`
+because that one file was locked by another process. `Move-Item` on it failed with
+"The process cannot access the file because it is being used by another process", and
+the holder resolved to `SearchHost` (PID 20180). Windows Search indexes `.db` files.
+
+This is why it looked so convincing as a code regression: the stall was deterministic,
+survived priority changes and cache clears, and began right after our database work.
+
+**How it was isolated** (each rule-out was a measurement, not a hunch):
+- Not CPU starvation: identical stall at BelowNormal *and* Normal priority.
+- Not our source: a scratch Next app carrying our **real `src/` tree** compiled in 3.5 s.
+- Not `.env`, not `tsconfig.json`, not the `src/app` layout: each added to the scratch
+  app individually, all compiled fine.
+- Not the toolchain: scratch builds ran through to page generation.
+- The tell was `mv .next` failing with Permission denied — a locked file, not a hang.
+
+Building to a fresh `distDir` immediately produced a green build, confirming the
+diagnosis. Once the handle was released the stale tree was removed and the normal
+`distDir` restored.
+
+### Hardened so this cannot recur
+- **`.gitignore`** now covers `/.next*/` — not just `/.next/`. Stale generated build
+  output must never be committed and reviewed as if it were source.
+- **`eslint.config.mjs`** now ignores `.next*/**`. The temporary distDir had been
+  getting linted, producing `no-misleading-boolean-comparison` findings on *minified*
+  bundles with no counterpart in `src/`. Verified: `src/app/api/assistant/route.ts`
+  has no such pattern; the only source matches anywhere are two deliberate
+  `x !== false` default-to-true idioms.
+
+### Verified (authenticated, end to end)
+- Build green with the restored config: **compiled successfully in 37 s, 54/54 pages**.
+- `/aicrm` unauthenticated -> **307** to `/aicrm/login?redirect=%2F` (no dashboard leak).
+- `/api/audit` and `/api/approvals` unauthenticated -> **401**. `/api/health` public by design.
+- **Health now reports the schema it actually sees**: `{"status":"ok","checks":{"database":"ok","schema":"ok"}}`.
+- Demo login succeeds (`demo@aicrm.com`), session cookie set, and an **authenticated
+  GET /aicrm returns 200 with 20 KB of the unified dashboard**, all five tabs present
+  (CRM Core / Growth / AI & Automation / Team & Security / Help). The 23 panels are
+  confirmed wired through `lazy()` imports and code-split per tab.
+
+## [0.14.10] — 2026-12-08
+
+### Added — one unified dashboard
+- **23 components (≈3,700 lines of finished UI) were completely unreachable** — zero
+  imports anywhere in the app. `Vault`, `TeamManager`, `CampaignManager`, `TaskManager`,
+  `PipelineBoard`, `PropertyManager`, `SegmentsPage`, `SwarmConsole`, `ToolCatalog`,
+  `AssistantPanel`, `HyperNexusConsole/Dashboard/Guide`, `CoworkDashboard`, `HelpCenter`,
+  `HelpChat`, `UserGuide`, `OnboardingTour`, `AgentAuditPanel`, `ApprovalQueue`,
+  `ContactList`, `ListingStatusPanel`, `WorkflowBuilder`, `EngineSelector` all compiled
+  and shipped as dead weight. The root page mounted exactly five panels.
+- **`src/components/dashboard/DashboardShell.tsx`** consolidates every panel onto the
+  single root page, grouped into tabs **ranked by value**: CRM Core -> Growth -> AI &
+  Automation -> Team & Security -> Help. Section headers state *why* each group exists.
+  Every tab carries a description and a `title` tooltip, per the UI-quality standard.
+  - **Code-split per tab** (`lazy()` + `Suspense`): unifying the surface did not turn
+    first paint into a download of everything.
+  - **Visited tabs stay mounted** so switching away does not discard a half-filled Vault
+    form or scroll position. Remounting on every switch would silently lose work.
+- Five panels were presentational and took props, so nothing could mount them. Thin
+  adapters in `src/components/dashboard/adapters/` own their state:
+  - `AgentAuditAdapter`, `ApprovalQueueAdapter` — real I/O against two **new APIs**.
+  - `HelpCenterAdapter`, `HelpChatAdapter`, `OnboardingTourAdapter` — wire the
+    cross-links (Help Center -> chat / tour) through `helpEvents.ts`.
+
+### Added — backing APIs
+- **`/api/audit`** (GET) and **`/api/approvals`** (GET + PATCH), backed by the
+  `AgentAuditLog` and `ApprovalQueue` Prisma models that existed but had no endpoint.
+  Both use `requireBrokerageSession()` so they are tenant-scoped like the rest.
+  - The audit log is **deliberately read-only**: an endpoint that can edit or delete it
+    would defeat the point of having one.
+  - The approval PATCH is a **state machine**: `pending -> approved|rejected` only, and
+    returns **409** for anything already decided. A retried request must not be able to
+    flip a decision after the action already ran. Lookup is by id **and** `brokerageId` —
+    by id alone would be a textbook IDOR letting one tenant approve another's actions.
+
+### Fixed (P1 — the standalone deploy opened the WRONG DATABASE)
+- **A relative `file:./dev.db` was resolved against the process cwd**, and the documented
+  deploy path (`node .next/standalone/server.js`) runs with cwd `.next/standalone`. SQLite
+  did not fail — it silently **created a new empty database** (0 bytes) while the real
+  430 KB one with 38 tables sat unused at the repo root. Every query then failed with
+  `SQLITE_ERROR: no such table: main.User`, which the login handler surfaced as a 500
+  `"Authentication failed"` — a misleading error for a schema problem.
+  `src/lib/db/prisma.ts` now anchors relative `file:` paths to the project root.
+
+### Fixed — the health check was lying
+- **`/api/health` ran `SELECT 1`, which succeeds against a completely empty database.**
+  It reported `database: "ok"` while the app could not serve a single user. A green check
+  that hides a broken app is worse than no check at all. It now probes for the `User`
+  table and reports `checks.schema` plus an overall `status: "degraded"` when the schema
+  is missing — **this is precisely what caught the bug above.**
+
+### Corrected (my own error, third of this class)
+- My first version of the root-locator also accepted `VERSION.md` as a marker. That
+  **defeated the fix entirely**: `next build` copies `VERSION.md` into `.next/standalone/`,
+  so the walk-up matched on its first iteration and returned `.next/standalone` — the
+  exact wrong directory — producing yet another empty database. The schema probe caught
+  it. Marker is now `prisma/schema.prisma` alone (never copied into the standalone tree).
+  **Third time this session I shipped a plausible-sounding fix that was wrong; each time
+  it was a measurement — not reasoning — that exposed it.**
+
+### Verified
+- Root-locator logic proven in isolation across three cwds (repo root, `.next/standalone`,
+  deeper nesting): all resolve to the same real `dev.db`, **38 tables**. Before the fix
+  the standalone case resolved to a 0-table empty file.
+- `/api/health` on a broken database correctly returns
+  `{status:"degraded", checks:{database:"ok", schema:"missing"}}`.
+- `tsc --noEmit` 0 errors; `eslint .` exit 0.
+- `next build` compiles clean, 0 OOM / 0 warnings, and the route manifest includes the
+  new `/api/audit` and `/api/approvals` alongside the unified `/` (3.37 kB first load).
+- Unauthenticated: root 307 (no dashboard leak), `/api/audit` and `/api/approvals` 401.
+
+## [0.14.9] — 2026-12-08
+
+### Fixed (test suite reliability)
+- **`src/lib/auth/password.test.ts` was flaky** — `should produce different hashes for
+  the same password` intermittently failed with `Test timed out in 5000ms`. It is not a
+  password-code bug and it is not a bad assertion.
+
+  **Measured before changing anything** (the whole point — the earlier guess would have
+  been "bcrypt is slow, raise the timeout"):
+
+      hash 719ms, hash 681ms, compare 748ms, compare 697ms  ->  2845ms for one test body
+
+  `bcryptjs` is the **pure-JS** implementation rather than the native binding, so every
+  `hashPassword` / `verifyPassword` at `SALT_ROUNDS=12` is real KDF work. 2.8s idle leaves
+  only 2.2s of margin under vitest's 5s default, so the test passes when the box is quiet
+  and fails under CPU contention — it was effectively a **canary for machine load**, not
+  for the code. A flaky security test trains people to re-run until green, which is the
+  worst possible habit for security tests.
+
+  Fix: explicit `BCRYPT_TEST_TIMEOUT = 30_000` on each bcrypt test (~10x the idle
+  measurement), documented in-file. Deliberately NOT one of the tempting wrong fixes:
+  - not lowering `SALT_ROUNDS` — that would weaken the real KDF to speed up a test;
+  - not deleting assertions — the salt-uniqueness check is the one that matters;
+  - not a blanket `testTimeout` raise — that would also hide genuine hangs elsewhere.
+
+  If these time out at 30s something IS wrong; that is a regression to investigate, not
+  a flake to re-run.
+
+### Verified
+- `vitest run`: **59/59 tests, 8 files, all passing** (was 58/59 with 1 flaky).
+- `tsc --noEmit` 0 errors; `eslint .` exit 0.
+
+## [0.14.8] — 2026-12-08
+
+### Fixed (P1 — the deploy path was wrong)
+- **`next build` with `output: 'standalone'` does NOT copy `.next/static` or `public/`
+  into `.next/standalone/`.** Running `node .next/standalone/server.js` right after a
+  build serves HTML that references `/aicrm/_next/static/...` and **every asset 404s**
+  — the page renders as an unstyled skeleton while the server log looks perfectly
+  healthy. Easy to misdiagnose as a code bug.
+  Meanwhile `npm start` ran `next start`, which prints its own warning that it does not
+  work with the standalone configuration. It booted anyway, which is luck, not a
+  supported path.
+- **`scripts/start-standalone.mjs`** stages both missing trees (replacing them so stale
+  hashed chunk names from a previous build can never mix in) and then serves
+  `server.js`. Cross-platform on purpose — the repo is developed on Windows and
+  deployed on Linux, and `cp -r` differs enough between them to be a footgun.
+  Forwards SIGINT/SIGTERM to the child so a process manager can stop it without
+  orphaning a server that then holds the port.
+- `npm start` now runs it. `npm run start:next` keeps the old command for parity;
+  `npm run stage` stages only, for packaging a deploy.
+
+### Corrected (my own error, again — same class as 0.14.6)
+- `src/lib/mcp/server.ts` claimed "`output: 'standalone'` does NOT copy VERSION.md into
+  `.next/standalone/`". **Wrong — I assumed it instead of checking.**
+  `.next/standalone/VERSION.md` IS present; Next's output file tracer picks it up. The
+  fallback chain is kept anyway because the tracer's behaviour is an implementation
+  detail, not a contract, but the comment now says what was actually verified.
+  **Second time this session I've written a root-cause story from inference rather than
+  evidence. The rule going forward: check `git log` / the filesystem first.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint` clean on changed files.
+- `npm run stage` stages `.next/static` and `public/` into the standalone tree.
+- Standalone server on :3015 serves real assets:
+  `e2c92ac7d3fdc2ff.css` 46,360 B, `webpack-*.js` 3,495 B, `4bd1b696-*.js` 173,020 B —
+  all 200 with non-zero payloads (all would have been 404 before).
+- `/api/health` 200, `checks.database: "ok"`.
+
+### Noted (operational)
+- **The version in a deploy artifact reflects the build, not the working tree.**
+  `VERSION.md` is baked in at build time, so `/api/health` on the artifact above reports
+  `0.14.6` even though the tree is at 0.14.8 — it was built before the bump. Documented
+  in `DEPLOY.md`: bump *before* building if the deploy must advertise the version.
+- Lint rule `no-await-expression-member` fires on `(await x).y` in `mcp/server.ts`.
+  Those parens are **correct** — `await x.y` would read `.y` off the unresolved
+  promise. Guard-rail, not a defect; left as-is.
+
+## [0.14.7] — 2026-12-08
+
+### Fixed (P0 — cross-tenant reads across 10 more routes)
+- **12 remaining `session.brokerageId!` non-null assertions**, in 10 files: `assistant`,
+  `communications`, `hypernexus`, `hypernexus/workflows`, `leads/[id]`, `listings/sync`,
+  `pipelines`, `properties`, `secrets`, `team`. Same failure mode fixed in 0.14.6 for
+  the MCP surface: `brokerageId` is **optional** on `SessionPayload`, so when a session
+  had no brokerage bound, `where: { brokerageId: undefined }` made Prisma **drop the
+  filter** and the handler read **every tenant's** rows. `secrets`, `team`, `properties`
+  and `pipelines` are the sensitive ones.
+- All 18 handlers in those files now go through `requireBrokerageSession()`, which
+  **fails closed** and narrows `brokerageId` to a non-empty `string` in the type. Every
+  `!` became unnecessary and was removed — the compiler now rejects regressions.
+- A repo-wide sweep confirms **zero remaining `brokerageId!`** in code (only the
+  explanatory comments in `mcp/route.ts` mention it) and **zero `?? ''` / `|| ''`
+  tenant fallbacks**.
+
+### Fixed (defensive)
+- `assistant/route.ts` called `new URL(request.url)` **outside** its `try` in both GET
+  and POST, so a malformed URL would escape as an unhandled 500 instead of the
+  handler's clean error envelope. Moved inside the guard in both.
+
+### Tooling
+- **`scripts/migrate-tenant-guard.mjs`** — the scripted transform used for this pass.
+  Kept because it documents the exact invariant and refuses to proceed on any file it
+  cannot fully account for, so a shape it doesn't recognise becomes a loud failure
+  rather than a silent half-migration. It is scaffolding, not part of the build.
+  (Its first version had inverted accounting — it counted the *import line* as a
+  leftover `getSession` reference and so refused to swap imports. Caught by running it
+  and reading the output rather than trusting the exit code.)
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint .` exit 0 (3 unused-binding warnings introduced by
+  the migration were removed — handlers that authenticate but never read the session
+  now simply don't bind it).
+- `next build` exit 0, 52 pages, type+lint validation ran, 0 OOM / 0 warnings.
+- Unauthenticated requests return **401** across `vault`, `router`, `assistant`, `team`,
+  `secrets`, `pipelines`, `properties`, `contacts`; `mcp` returns 405 on GET (POST-only,
+  correct). `/api/health` returns 200 publicly with `checks.database: "ok"`.
+
+### Known gap — deploy path
+- `next start` warns **`"next start" does not work with "output: standalone"`** and
+  tells us to use `node .next/standalone/server.js`. It currently boots anyway, which
+  is luck rather than a supported path. Flagged, not silently relied on.
+
+## [0.14.6] — 2026-12-08
+
+### Fixed (P0 — cross-tenant read on the MCP surface)
+- **`src/app/api/mcp/route.ts` did `session = { brokerageId: s.brokerageId!, ... }`**
+  where `SessionPayload.brokerageId` is **optional** (`brokerageId?: string`). When a
+  session had no brokerage bound (an admin, or an account not yet linked), the
+  resulting `where: { brokerageId: undefined }` made Prisma **drop the filter
+  entirely** and every MCP tool returned **all tenants'** contacts, properties, tasks
+  and activity. The `!` suppressed precisely the check that would have caught it, and
+  the result looked like a working feature.
+  Now routed through `requireBrokerageSession()`, which **fails closed** and narrows
+  `brokerageId` to a non-empty string in the type — by rebuilding the session object
+  rather than casting, so the compiler verifies the narrowing instead of a comment
+  asking nicely.
+
+### Fixed (dependency hygiene — phantom deps)
+- **`@eslint/eslintrc` was imported by `eslint.config.mjs` but never declared.** It
+  worked only via hoisting from someone else's transitive tree — the kind of
+  dependency that breaks `npm run lint` after an unrelated `npm install`. Declared.
+- **`dotenv` was imported by the Prisma-generated `prisma.config.ts` but never
+  declared** — despite that file's own header saying `npm install --save-dev prisma
+  dotenv`. Declared.
+
+### Added
+- **`/api/health` — first liveness/readiness probe.** There was none; infrastructure
+  had nothing to check. Public by deliberate choice (probes cannot carry a session),
+  returning only `{status, version, uptime, timestamp, checks.database}` — no config,
+  no env values, no tenant identifiers. The version is already public via the MCP
+  `initialize` response, so nothing new leaks. `checks.database` is a single
+  `SELECT 1` and the route returns **200 even when it fails**, so a supervisor can
+  tell "process alive" from "dependencies happy"; gate rollouts on the field, not the
+  status code.
+- **`knip.jsonc`** — dependency/export hygiene config. Every exemption is commented
+  with WHY, because a bare `ignoreDependencies` list is exactly what a future
+  maintainer will "clean up". Documents `eslint-config-next` (loaded by name through
+  FlatCompat, invisible to import scanning), `pg`/`@libsql/client` (Prisma driver
+  adapters chosen at runtime by `DATABASE_URL` scheme — SQLite dev vs Postgres deploy),
+  and `resend`/`twilio` (pre-declared for the delivery stubs).
+
+### Corrected (my own error in the previous release notes)
+- 0.14.5 described the empty-middleware-manifest failure as "Next 15.5.12 replicates
+  a request-form entry into per-route matchers and drops the global middleware
+  export". **That mechanism was wrong** — I inferred it instead of reading the history.
+  Per commit `dfb072c`, the real cause was simply that `src/proxy.ts` is **not a Next
+  convention filename** (plus Turbopack resolving the wrong workspace root), so the
+  middleware file was never discovered at all. `src/proxy.ts` no longer exists — it was
+  renamed to `src/middleware.ts`. Corrected in `CHANGELOG.md`,
+  `src/lib/auth/session-guard.ts` and `next.config.ts` rather than left to propagate.
+  **Lesson recorded: read `git log` before writing a root-cause story.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint .` exit 0; `knip` reports **no unused dependencies**.
+- `next build` exit 0, 52 static pages, `Linting and checking validity of types ...` ran,
+  **0 warnings** (the one remaining `no-unused-vars` was a real false positive on the
+  deliberate `const { tags, ...contactData }` rest-exclude idiom; fixed via
+  `ignoreRestSiblings: true` in `eslint.config.mjs` rather than a per-site disable).
+- `/api/health` returns 200 publicly with `checks.database: "ok"`.
+- Unauthenticated `POST` to `/api/vault`, `/api/router`, `/api/mcp` → **401**.
+
+## [0.14.5] — 2026-12-06
+
+### Fixed (P1 — defence in depth)
+- **`/api/vault` and `/api/router` had zero handler-level auth** while holding and
+  spending encrypted provider API keys. They relied *entirely* on the middleware
+  gate. That is not safe enough here, because this repo has already shipped the
+  case where the gate silently did not run:
+  - `src/proxy.ts` used the plain `NextResponse.next()` request form; Next 15.5.12
+    then **dropped the global `middleware` export from the manifest entirely** and
+    replicated `proxy.ts` into the per-route matchers. The app served pages normally
+    and protected nothing.
+  - `output: 'standalone'` deploys that omit the middleware bundle lose the gate
+    with no error at all.
+  A vault with no second line of defence is the worst route to lose. Both now call
+  `requireSession()` directly.
+
+### Added
+- **`src/lib/auth/session-guard.ts`** — `requireSession()` guard intended to become
+  the single auth surface for the ~35 routes that currently hand-roll `getSession()`.
+  Documented at length *why* handler-level auth is not redundant with middleware.
+
+### Fixed (by the pi-lens CI gate, on newly written code)
+- `requireSessionOrService()` originally fabricated a `SessionPayload` via
+  `null as unknown as SessionPayload` for the service-credential case. The cast lied
+  to the type system about the runtime value, and every caller would have had to
+  null-check it anyway. Replaced with a discriminated union
+  (`{kind: 'session'} | {kind: 'service'} | NextResponse`) so the shape difference is
+  enforced by the type checker instead of hidden by a cast.
+  **The gate is working as intended — it caught a bad pattern in code written this
+  session, in the same minute it was written.**
+
+### Verified
+- `tsc --noEmit` 0 errors; `eslint` clean on all changed files.
+- `next build` exit 0, 68 routes, `Linting and checking validity of types ...` ran.
+- **Middleware manifest confirmed non-empty and correct** (the actual silent-failure
+  surface): `name: "src/middleware"` (not `src/proxy`), matchers cover the `/aicrm`
+  basePath, bundle 107 KB carrying the auth logic.
+- Unauthenticated `GET`/`POST` on `/api/vault` and `/api/router` all return **401**.
+- MCP `initialize` reports `0.14.5` from `VERSION.md`.
+
+### Operational note
+- `next build` crashed with `JavaScript heap out of memory` (exit 134) on a retry,
+  with **139 concurrent `node.exe` processes** on the box and 18 GB free. Not a code
+  regression — a resource ceiling. Rebuilt at `--max-old-space-size=8192` and
+  **BelowNormal priority** (per the workstation-responsiveness rule) and it passed.
+  Flagged rather than fixed: the right long-term answer is fewer stray node
+  processes, not a bigger heap.
+
+> **Correction (2026-12-08):** an earlier draft of this entry described the middleware
+> failure as "Next 15.5.12 replicates a request-form entry into per-route matchers and
+> drops the global middleware export". That mechanism was **wrong** — I had inferred it
+> instead of reading the history. The actual cause, per commit `dfb072c`, was simply
+> that `src/proxy.ts` is not a Next.js convention filename (plus Turbopack resolving the
+> wrong workspace root), so middleware was never discovered at all. Corrected here and
+> in `src/lib/auth/session-guard.ts` rather than left to propagate.
+
+## [0.14.4] — 2026-12-06
+
+### Fixed (build hardening)
+- **`next build` now type-checks and lints again.** Both were disabled via
+  `typescript.ignoreBuildErrors` + `eslint.ignoreDuringBuilds`, justified by
+  "prisma/seed.ts has type mismatches against the schema". That no longer holds:
+  `tsc --noEmit` is clean across the whole project including seed.ts. With the gate
+  off, a type error went straight to production and the first anyone heard about it
+  was a runtime failure. Verified the checks genuinely run (build log shows
+  "Linting and checking validity of types ...", exit 0, 60 routes).
+
+### Fixed (MCP surface)
+- **`serverInfo.version` reported `0.4.0` to every MCP client** while the project was
+  on 0.14.x — the version string was hardcoded in application logic, exactly the
+  thing the versioning standard forbids. It is now read from `VERSION.md`, with a
+  fallback chain that survives `output: standalone` (which does **not** copy
+  `VERSION.md` into the deploy artifact — `package.json` is copied and kept in
+  lockstep, so it is the correct second choice).
+  Verified live: `initialize` now returns `{name: 'hypernexus-crm', version: '0.14.4'}`.
+
+### Verified — MCP tool sweep
+Exercised every tool through `tools/call` against the running server:
+- 12 tools listed; `initialize`, `tools/list`, `tools/call` all return correct
+  JSON-RPC 2.0 shapes.
+- `get_contact` returns a clean `-32000` error for both a non-existent UUID and a
+  malformed id (`not-a-uuid`) — no crash, no silent empty result.
+- `list_contacts`, `list_properties`, `list_tasks`, `summarize_brokerage` return
+  real data (5 contacts, 5 properties, 5 leads, 1 hot).
+- `search_contacts` verified **working, not broken**: substring + case-insensitive +
+  email + prefix all match. An empty result for `"demo"` was correct — no contact
+  has that name. Checked before reporting it as a bug.
+
+## [0.14.3] — 2026-12-06
+
+### Fixed (P0 — security)
+- **`b?.tenantId ?? ''` fail-open fallbacks removed** from 7 sites. Wrong in both
+  directions: write paths created rows under `tenantId: ''` (orphans no query can
+  find), and read paths queried `tenantId: ''` which *matches* those orphans — so a
+  workflow could fire for the wrong brokerage. The two halves cancel into plausible
+  behaviour, which is the worst failure mode.
+  Sites: `contacts/import`, `contacts/export`, `communications`,
+  `hypernexus/workflows/[id]` (×2), `lib/hypernexus/workflows`, and
+  `social/callback` (which was **writing** an orphan `SocialAccount`; it now
+  persists nothing and says why).
+- Tenant resolution consolidated onto `sessionTenantId()`; the inline
+  `prisma.brokerage.findUnique(...)` dance is gone from those files.
+- Documented the invariant behind `as unknown as WorkflowRecord[]` — what TypeScript
+  cannot verify, and exactly what schema change would make the assertion a lie.
+
+## [0.14.2] — 2026-12-06
+
+### Fixed (functional)
+- **`/contacts/<nonexistent-id>` threw 7 uncaught exceptions and rendered a white
+  page.** The SWR fetcher (`fetch(url).then(r => r.json())`) handed the 404 body
+  `{"error":"Contact not found"}` to the component AS IF it were a ContactDetail,
+  so the avatar's `data.firstName[0]` threw
+  `TypeError: Cannot read properties of undefined (reading '0')`.
+  Found only by the new **authenticated** sweep — the unauthenticated audit could
+  never reach it. Fix: fetcher throws on non-2xx, explicit not-found state, and
+  loading/not-found are now separate branches.
+
+### Added
+- **`scripts/qa-audit.mjs --login email:password`** — same sweep with a real session
+  cookie, exercising the data path rather than just the gate. GET-only plus the
+  login call, so nothing is created or changed.
+
+## [0.14.1] — 2026-12-06
+
+### Fixed (P0 — security)
+- **Cross-tenant IDOR on 4 routes.** `/api/workflows`, `/api/funnels`,
+  `/api/social/oauth` and `/api/social/posts` read `tenantId` from the query string
+  or request body, so any authenticated caller could list or write **another
+  brokerage's** workflows, funnels, social accounts and posts by editing one
+  parameter. Tenant now comes from the verified session; a request naming a
+  different tenant is refused with `403`.
+- **Wrong-id-space tenant lookups on 3 routes.** `/api/campaigns` (GET+POST) and
+  `/api/hypernexus/workflows` (GET+POST) scoped with
+  `where: { tenantId: session.brokerageId }` — comparing a `Tenant.id` column
+  against a `Brokerage.id` value. Different id spaces, so the queries matched
+  nothing and campaigns/workflows rendered permanently empty. The write paths were
+  worse: they stored rows under the brokerage id or `''`, creating orphans no query
+  could ever find.
+
+  Both bugs were **silent** — no exception, no 5xx, no failing test. Only the data
+  was wrong. That is the part worth remembering.
+
+### Added
+- **`src/lib/auth/tenant.ts`** — single source of truth for tenant resolution
+  (`session → brokerageId → brokerage.tenantId`), promoted from the one route that
+  had it right (`/api/contacts`). `tenantForRequest()` returns `403` on a
+  client-supplied tenant mismatch so a probing caller gets a refusal, not data.
+- **`src/lib/auth/tenant.test.ts`** — 9 regression tests asserting *which* tenant is
+  selected, not merely that the call succeeded.
+
+### Changed
+- **`src/app/page.tsx`** no longer passes `dummyTenantId = "tenant-123"` into the
+  dashboard; the tenant is resolved server-side once and passed down (one round
+  trip instead of three), and a session with no brokerage redirects to login.
+- **Consolidated** the duplicate `tenantFor()` in `src/app/api/campaigns/[id]/route.ts`,
+  which returned `''` on failure and would have matched rows holding an empty
+  tenant string instead of failing closed.
+
+### Verified
+- Live proof against a running server with a real session: spoofed-tenant → `403`,
+  own-tenant → `200`, on all four routes.
+- `vitest` 59/59 · `tsc --noEmit` 0 errors · `eslint` 0 errors · `next build` clean
+- `scripts/qa-audit.mjs` still PASS — 7 pages + 27 API routes, 0 console errors,
+  0 exceptions, 0 auth-guard findings, 0 server errors.
+
+## [0.14.0] — 2026-12-06
+
+### Fixed (P0 — service was down)
+- **AiCRM was not running at all.** `localhost:3010/aicrm` returned `000` while two
+  Edge tabs pointed at it. Root cause was environmental, not code: the working copy
+  had **no `node_modules`, no `.next` build, and no `.env`**. Restored by provisioning
+  `.env` from `.env.example` (fresh random secrets, `APP_URL` corrected to `:3010`),
+  installing deps, `prisma generate`, and rebuilding. Service verified live with all
+  `_next` chunks resolving `200`.
+
+### Fixed (P0 — network/toolchain)
+- **`npm install` failed with `ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION`.** Characterized
+  precisely rather than guessed: Node's OpenSSL offers TLS 1.3 and something in the
+  network path rejects it with a protocol-version alert; **TLS 1.2 works** (curl gets
+  `200`, `tls.connect` with `minVersion:maxVersion: TLSv1.2` succeeds, default fails).
+  Workaround is `NODE_OPTIONS=--tls-max-v1.2` for installs/builds on this box.
+
+### Fixed (P1 — lint was 100% broken)
+- **`npm run lint` crashed with `TypeError: nextVitals is not iterable`** before ESLint
+  read a single file. `eslint-config-next` (through 15.5.x) still publishes *legacy
+  eslintrc* modules that `module.exports` a `{ extends: [...] }` object, and
+  `eslint.config.mjs` spread them as flat-config arrays. Migrated to `FlatCompat`.
+  Also aligned version skew (`eslint-config-next` 15.3.4 vs `next` 15.5.27).
+  Result: `0 errors, 4 warnings` (all benign unused-var).
+
+### Fixed (P0 — security)
+- **`GET /aicrm` served the full dashboard shell to unauthenticated visitors.** Every
+  other protected route correctly redirected to login. The middleware matcher
+  `/((?!_next/static|_next/image|.*\..*).*)` compiles to a pattern whose post-basePath
+  segment is optional, and Next.js does not dispatch it for the bare basePath root.
+  Proven against a running build: `/aicrm/contacts`, `/aicrm/dashboard` and even
+  `/aicrm/nonexistent-page` all `307`'d, while `/aicrm` exactly returned `200`.
+  Fixed by adding the literal `'/'` matcher. No data was ever exposed (every API this
+  page calls returns `401` unauthenticated) — this closes the leaked shell.
+  Also disproved the obvious wrong answer: **not** the static Full Route Cache.
+  `export const dynamic = 'force-dynamic'` removed `x-nextjs-cache: HIT` but left the
+  `200` in place.
+
+### Added
+- **`scripts/qa-audit.mjs`** — self-contained CDP route/console/network audit. Attaches
+  to an already-running browser, opens its own tab (never disturbs the user's tabs),
+  sweeps every page + API route, and reports console errors, uncaught exceptions,
+  network failures and auth-guard gaps. Read-only by construction.
+- Audit result after the fixes: **PASS** — 7 pages, 27 API routes, 0 console errors,
+  0 uncaught exceptions, 0 auth-guard findings, 0 server errors.
+
+### Changed
+- **Version governance reconciled.** `VERSION.md`, `VERSION` and `package.json` had
+  drifted to `0.13.1` / `0.13.0` / `0.13.1`. `VERSION.md` is the single source of
+  truth; all three now read `0.14.0`.
+- **Docs brought back in line with the code.** `STRUCTURE.md` claimed 8 components,
+  30 API routes, 17 models and 42 tests; reality is **33 components, 51 API routes,
+  38 models, 50 tests**. `HANDOFF.md` still described v0.4.0 from 2026-08-12.
+
+### Known gaps (tracked in TODO.md)
+- `src/app/page.tsx` hardcodes `dummyTenantId = "tenant-123"` into the shipped
+  dashboard; it must come from the verified JWT (P1).
+- `next.config.ts` sets `typescript.ignoreBuildErrors` and `eslint.ignoreDuringBuilds`,
+  so `next build` does **not** type-check or lint. Currently clean (`tsc --noEmit` = 0
+  errors) but the build will silently ship type errors if any are introduced (P2).
+
+## [0.13.1] — 2026-11-12
+
+### Changed & Fixed
+- **Org transfer & conflict cleanup** — updated remote references in `DEPLOY.md` and `STRUCTURE.md` to `RealEstateCRMLLC/aicrm`, resolved leftover merge conflict markers across `.gitignore`, `CHANGELOG.md`, `ROADMAP.md`, and `TODO.md`, added `*.log` ignore rule while keeping databases tracked, synced `VERSION.md` and `package.json` to `0.13.1`, and moved default `dev` port from `3001` to `3007` (avoiding collision with LeadG).
 
 ## [0.13.0] — 2026-08-18
 
@@ -198,18 +938,10 @@ This formalizes Option B (built-in brain as default) with a clean, gradual upgra
 - Prisma ORM schema, encryption lib, API vault + router routes
 - Model Manager UI, architectural docs
 
-## [0.1.0] — 2026-08-05
-=======
-All notable changes to this project will be documented in this file.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
->>>>>>> origin/jules-3434254056450392757-d9850c0f
-
 ## [0.1.0] - 2026-08-05
 ### Added
-<<<<<<< HEAD
 - Initial project vision (README.md): HyperNexus MCP orchestration, multi-model routing, real estate CRM scope
 - Foundation documentation
-=======
 - **Phase 1: Environment & MCP Initialization:**
     - Scaffolded the foundation with Next.js 16 (App Router), TypeScript, and TailwindCSS.
 - **Phase 2: Security & The Multi-Model Router:**
@@ -218,4 +950,3 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - Added `src/lib/encryption.ts` using Node.js `crypto` (`aes-256-gcm`) to encrypt API keys at rest.
     - Built the `ModelManager` UI to allow users to securely toggle and input API keys for various cloud providers and local orchestrators.
     - Initiated core documentation standards (`VISION.md`, `MEMORY.md`, `DEPLOY.md`, `IDEAS.md`, `CHANGELOG.md`, `VERSION.md`, `ROADMAP.md`, `TODO.md`, `HANDOFF.md`, `AGENTS.md`).
->>>>>>> origin/jules-3434254056450392757-d9850c0f

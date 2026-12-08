@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
+import { tenantForRequest, tenantErrorStatus } from "@/lib/auth/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -9,11 +10,23 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
-    const { tenantId, platform } = parsed;
+    const { tenantId: requestedTenant, platform } = parsed;
 
-    if (!tenantId || !platform) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    if (!platform) {
+      return NextResponse.json({ error: "platform is required" }, { status: 400 });
     }
+
+    // SECURITY: this used to create a social account under any tenantId the caller
+    // named — a cross-tenant write. The tenant is now derived from the verified
+    // session; a mismatched client-supplied tenant is a 403.
+    const auth = await tenantForRequest(requestedTenant);
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
+    }
+    const tenantId = auth.tenantId;
 
     // Mock OAuth flow completion - in reality this would validate an authorization code
     const account = await prisma.socialAccount.create({
@@ -38,11 +51,16 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId");
-
-    if (!tenantId) {
-      return NextResponse.json({ error: "tenantId is required" }, { status: 400 });
+    // SECURITY: was `searchParams.get("tenantId")` (cross-tenant read of connected
+    // social accounts). Session-derived now.
+    const auth = await tenantForRequest(searchParams.get("tenantId"));
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
     }
+    const tenantId = auth.tenantId;
 
     const accounts = await prisma.socialAccount.findMany({
       where: { tenantId },

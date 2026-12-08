@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db/prisma";
+import { tenantForRequest, tenantErrorStatus } from "@/lib/auth/tenant";
 
 export async function POST(req: Request) {
   try {
@@ -9,14 +10,28 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
-    const { tenantId, prompt } = parsed;
+    const { tenantId: requestedTenant, prompt } = parsed;
 
-    if (!tenantId || !prompt) {
+    if (!prompt) {
       return NextResponse.json(
-        { error: "tenantId and prompt are required" },
+        { error: "prompt is required" },
         { status: 400 }
       );
     }
+
+    // SECURITY: the tenant comes from the verified session, never from the body.
+    // This endpoint used to create a workflow under whatever tenantId the caller
+    // supplied, which let any authenticated user write into another brokerage.
+    // `tenantForRequest` also 403s if the client names a different tenant, so a
+    // confused or probing caller gets a loud refusal rather than someone else's data.
+    const auth = await tenantForRequest(requestedTenant);
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
+    }
+    const tenantId = auth.tenantId;
 
     // Simulate LLM NLP parsing of the prompt into workflow logic
     // In a real scenario, this would route through HyperNexus to OpenAI/Gemini/etc.
@@ -43,7 +58,6 @@ export async function POST(req: Request) {
           create: {
             type: mockParsedWorkflow.actionType,
             config: mockParsedWorkflow.actionConfig,
-            orderIndex: 0,
           },
         },
       },
@@ -66,11 +80,17 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get("tenantId");
-
-    if (!tenantId) {
-      return NextResponse.json({ error: "tenantId is required" }, { status: 400 });
+    // SECURITY: was `searchParams.get("tenantId")` — a textbook cross-tenant IDOR.
+    // Any logged-in caller could list another brokerage's workflows by editing the
+    // query string. Tenant now comes from the session only.
+    const auth = await tenantForRequest(searchParams.get("tenantId"));
+    if (auth.error) {
+      return NextResponse.json(
+        { error: auth.error === 'forbidden' ? 'tenantId does not match your session' : 'Unauthorized' },
+        { status: tenantErrorStatus(auth.error) }
+      );
     }
+    const tenantId = auth.tenantId;
 
     const workflows = await prisma.workflow.findMany({
       where: { tenantId },
