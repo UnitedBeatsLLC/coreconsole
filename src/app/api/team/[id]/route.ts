@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
-import { getSession } from '@/lib/auth/jwt';
+import { requireBrokerageSession } from '@/lib/auth/session-guard';
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  // requireBrokerageSession (not getSession): these handlers filter on brokerageId,
+  // which is optional on the raw session. Prisma DROPS an undefined filter, so a
+  // missing value would silently widen the query to every tenant — a cross-tenant
+  // read that looks like a working feature. The guard's narrowed type prevents it.
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  // session is now a BrokerageSession: brokerageId is a non-optional string here.
+  const { session } = auth;
 
   const { id } = await params;
 
@@ -66,10 +70,14 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  // requireBrokerageSession (not getSession): these handlers filter on brokerageId,
+  // which is optional on the raw session. Prisma DROPS an undefined filter, so a
+  // missing value would silently widen the query to every tenant — a cross-tenant
+  // read that looks like a working feature. The guard's narrowed type prevents it.
+  const auth = await requireBrokerageSession();
+  if (auth instanceof NextResponse) return auth;
+  // session is now a BrokerageSession: brokerageId is a non-optional string here.
+  const { session } = auth;
 
   const { id } = await params;
 

@@ -8,6 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.22] — 2026-12-08
+
+### Security — continued the session-guard consolidation (5 more handlers)
+
+Migrated the remaining tenant-scoped routes off the raw `getSession()` pattern:
+
+| route | handlers | prior risk |
+|---|---|---|
+| `/api/pipelines/board` | 1 | `where: { brokerageId: session.brokerageId }` |
+| `/api/team/[id]` | 2 | `where: { id, brokerageId: ... }` — id-alone IDOR |
+| `/api/team/invite` | 1 | `where: { id: session.brokerageId }` |
+| `/api/contacts/import` | 1 | `where: { brokerageId: ..., isDefault: true }` |
+
+Same root cause as v0.14.21: `brokerageId` is optional on the raw session, and Prisma
+**drops an undefined filter**, silently widening a scoped query to every tenant. Each
+handler now gets a narrowed `BrokerageSession` from `requireBrokerageSession()`.
+
+The migration deliberately binds `const { session } = auth` rather than destructuring
+only `brokerageId`, so existing `session.userId` / `session.role` usages are untouched
+while `session.brokerageId` becomes non-optional. Much less invasive, and the compiler
+still verifies every use.
+
+Verified live against `next start`:
+- authenticated: `pipelines/board` 200, `team` 200, `campaigns` 200;
+  `contacts/import` and `team/[id]` return **405** to GET, which is correct — they are
+  POST/PUT-only handlers, not a regression.
+- unauthenticated: **all five return 401**.
+
+`tsc` clean, `eslint` clean, **all 59 tests pass**, `next build` completes 54/54 pages.
+
+### Build note
+A build run reported "worker exited with code 143" — that was my own harness timeout
+sending SIGTERM during `Collecting page data`, not a build defect. Re-running with a
+realistic budget exits **0**. Worth knowing before anyone chases a phantom regression.
+
+### Remaining
+`/api/campaigns` and `/api/contacts` still use the raw session, but both scope through
+`sessionTenantId()` rather than filtering on `brokerageId`, so they are a lower and
+*different* risk. `/api/contacts` also carries a private copy of `sessionTenantId()`
+duplicating `lib/auth/tenant.ts` — a cleanup candidate, not a security hole.
+
 ## [0.14.21] — 2026-12-08
 
 ### Security — closed a live cross-tenant IDOR shape on secrets and properties
