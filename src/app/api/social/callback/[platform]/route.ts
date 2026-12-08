@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { exchangeCode } from '@/lib/social/oauth';
 import { encrypt } from '@/lib/encryption';
+// Every redirect below is built by hand with `new URL(...)`, which Next's basePath
+// does NOT rewrite. Without this prefix they land on `/` and 404 instead of
+// returning to the dashboard under `/aicrm`.
+import { withBasePath } from '@/lib/base-path';
 
 export async function GET(
   request: NextRequest,
@@ -15,13 +19,13 @@ export async function GET(
 
   if (error) {
     return NextResponse.redirect(
-      new URL(`/?socialError=${encodeURIComponent(error)}`, request.url)
+      new URL(withBasePath(`/?socialError=${encodeURIComponent(error)}`), request.url)
     );
   }
 
   if (!code || !state) {
     return NextResponse.redirect(
-      new URL('/?socialError=missing_code', request.url)
+      new URL(withBasePath('/?socialError=missing_code'), request.url)
     );
   }
 
@@ -65,7 +69,9 @@ export async function GET(
     if (!b?.tenantId) {
       return NextResponse.redirect(
         new URL(
-          `/?socialError=${encodeURIComponent(`Could not resolve a tenant for this account (${platform}); nothing was saved`)}`,
+          withBasePath(
+            `/?socialError=${encodeURIComponent(`Could not resolve a tenant for this account (${platform}); nothing was saved`)}`
+          ),
           request.url
         )
       );
@@ -85,13 +91,15 @@ export async function GET(
     }
 
     return NextResponse.redirect(
-      new URL(`/?socialConnected=${encodeURIComponent(platform)}`, request.url)
+      new URL(withBasePath(`/?socialConnected=${encodeURIComponent(platform)}`), request.url)
     );
   } catch (err) {
     console.error('OAuth callback error:', err);
     return NextResponse.redirect(
       new URL(
-        `/?socialError=${encodeURIComponent(err instanceof Error ? err.message : 'oauth_failed')}`,
+        withBasePath(
+          `/?socialError=${encodeURIComponent(err instanceof Error ? err.message : 'oauth_failed')}`
+        ),
         request.url
       )
     );

@@ -16,7 +16,9 @@ const COOKIE_NAME = 'aicrm-session';
 // Next's basePath rewrites links/router but NOT absolute URLs built with
 // `new URL(...)` — the login redirect must carry the prefix itself (same class
 // as the fetch shim; found by the prewarm tool seeing 404s on logged-out pages).
-const BASE_PATH = '/aicrm';
+// Imported rather than redeclared so the prefix has exactly one home; the social
+// OAuth callback shipped a redirect to `/` and 404'd because it didn't know it.
+import { BASE_PATH } from '@/lib/base-path';
 
 const PUBLIC_PATHS = [
   '/login',
