@@ -8,6 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.45] — 2026-12-08
+
+### `basePath: '/aicrm'` — a false defect that would have cost someone a day
+
+Ran the interactive-pass prelude: started the standalone build locally (legitimate,
+`coreconsole` is deployed nowhere) throttled to **BelowNormal** per the directive.
+
+`GET /` returned **404** — as did `/login`, `/contacts`, `/api/health`, `/favicon.ico`.
+Looked like a homepage-breaking defect. **It was the probe, not the app.**
+`next.config.ts:8` sets `basePath: '/aicrm'`; every app route is served under that
+prefix by design.
+
+| probe | result |
+|---|---|
+| `/aicrm/login` | 200 |
+| `/aicrm/api/health` | 200 |
+| `/aicrm/favicon.ico` | 200 |
+| `/aicrm` -> `/aicrm/` | 307 -> 308 canonical |
+| `/aicrm/contacts` | 307 (auth redirect) |
+
+Server healthy: `✓ Ready in 35.1s`, responds in 0.05s.
+
+### Why it is written down
+
+Any successor probing `/` hits the identical false alarm and may "fix" a working app.
+The signature is distinctive once known: **404s everywhere, but the 404 body's own asset
+URLs are prefixed `/aicrm/_next/static/...`** — the build stating its own base path.
+
+> **Before treating a 404 as a defect, read the asset paths in the 404 body.**
+
+Same lesson as the whole session, in another form: verify the probe before trusting its
+result. This is the tenth catch.
+
+### Operational notes
+
+- Started throttled to BelowNormal (PID 75612 -> standalone PID 66888).
+- **Port is 3010, not 3000** — `scripts/start-standalone.mjs:79` uses
+  `process.env.PORT || '3010'`. Worth knowing before probing.
+- Nothing outside my own process was touched; the server is left running so the
+  interactive affordance pass can continue next.
+
 ## [0.14.44] — 2026-12-08
 
 ### Zero-ambiguity affordance audit — `coreconsole` passes
