@@ -33,6 +33,85 @@
     npx prisma db push
     ```
 
+## Complete Environment Variable Reference
+
+Generated 2026-12-08 by scanning `process.env` across `src/`. This is the full set
+the code actually reads — if you add one to the code, add it here in the same change.
+A deploy that sets only the three variables above will start, but most features will
+silently fall back to defaults or refuse to run.
+
+### Required before anything works
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `DATABASE_URL` | Which database to open | See **Database modes** below. Defaults to `file:./dev.db`. |
+| `ENCRYPTION_SECRET` | AES-256-GCM key for the API vault | 32+ chars. **Secret.** Changing it orphans every stored key. |
+| `JWT_SECRET` | Signs session tokens | **Secret.** Rotating it logs every user out. |
+
+### Database modes (chosen at runtime from `DATABASE_URL`)
+
+| Value | Adapter | Notes |
+|---|---|---|
+| `postgresql://…` / `postgres://…` | `@prisma/adapter-pg` | Production path. |
+| anything else (default `file:./dev.db`) | `@prisma/adapter-libsql` | Dev/demo path. Relative paths are resolved against the **project root**, not the process CWD — this is load-bearing for the standalone deploy. |
+
+`/api/health` reports which target it is actually talking to, so an empty-database
+connection is distinguishable from a healthy one.
+
+### Delivery providers (currently stubs)
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `RESEND_API_KEY` | Resend email API key | **Secret.** Provider is a placeholder until wired. |
+| `TWILIO_ACCOUNT_SID` | Twilio account id | **Secret.** |
+| `TWILIO_AUTH_TOKEN` | Twilio auth token | **Secret.** |
+| `TWILIO_FROM_NUMBER` | Outbound SMS sender | E.164 format. |
+| `EMAIL_FROM` | Default From header | Defaults to `AiCRM <onboarding@resend.dev>`. |
+| `EMAIL_PROVIDER` | Which mailer backend | Defaults to `console` (logs instead of sending — safe for dev). |
+
+Until these are set, campaign sends record **failed** with a clear reason rather than
+silently claiming a lead was contacted. That is intentional.
+
+### Local model orchestrators (optional)
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `HERMES_AGENT_URL` | Hermes Agent base URL | `http://127.0.0.1:3030` |
+| `HERMES_AGENT_PATH` | Completion path | `/v1/chat/completions` |
+| `OPENCLAW_URL` | OpenClaw base URL | `http://127.0.0.1:3031` |
+| `OPENCLAW_PATH` | Completion path | `/v1/chat/completions` |
+
+Only needed if you select Hermes Agent / OpenClaw as a provider. These are **not**
+auto-routed — they are agents with their own state, so they run only when explicitly
+requested.
+
+### HyperNexus integration (optional)
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `HYPERNEXUS_URL` | HyperNexus kernel base | `http://127.0.0.1:7778` |
+| `NEXT_PUBLIC_HYPERNEXUS_DASHBOARD_URL` | Dashboard iframe target (client-side) | `http://127.0.0.1:7779` |
+| `MCP_TOKEN` | Bearer token for `/api/mcp` | **Secret.** If unset, MCP calls are rejected — fail closed. |
+
+### MLS / listings (optional)
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `MLS_PROVIDERS` | Comma-separated listing providers | Preferred over the singular form. |
+| `MLS_PROVIDER` | Single provider fallback | Read only if `MLS_PROVIDERS` is unset. |
+| `MLS_WEBHOOK_SECRET` | Validates inbound MLS webhooks | **Secret.** Requests without it are rejected. |
+
+### Miscellaneous
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `AI_ENGINE` | Engine mode selector | `native` |
+| `APP_URL` | Absolute base URL for outbound links | — |
+| `NODE_ENV` | Standard Node environment | — |
+
+**Secrets never belong in this file or in version control.** Use `.env` locally (git-
+ignored) and your deployment platform's secret store in production.
+
 ## Running the Application
 *   **Development:**
     ```bash

@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.32] — 2026-12-08
+
+### Docs — complete environment variable reference in `DEPLOY.md`
+
+Scanned `process.env` across `src/` and diffed against `DEPLOY.md`. The code reads
+**21** environment variables; the deploy guide documented **3**. A deploy following
+its own instructions would start and then silently fall back on most features.
+
+Added a full reference covering every variable, grouped by what it gates:
+
+- **Required** — `DATABASE_URL`, `ENCRYPTION_SECRET`, `JWT_SECRET`, with the
+  consequences of rotating each (changing the encryption secret orphans every stored
+  vault key; rotating JWT logs everyone out).
+- **Database modes** — the runtime choice between `PrismaPg` and `PrismaLibSql`, and
+  the note that SQLite paths resolve against the **project root**, which is
+  load-bearing for the standalone deploy.
+- **Delivery providers** — all six, marked as stubs, with the explicit note that until
+  they are set, campaign sends record **failed** with a reason rather than claiming a
+  lead was contacted.
+- **Local orchestrators** — the four variables added in v0.14.25 (`HERMES_AGENT_URL`,
+  `OPENCLAW_URL`, plus `_PATH` overrides), which had never been documented anywhere.
+- **HyperNexus**, **MLS**, and **misc**, including which values are secrets and which
+  fail closed when absent (`MCP_TOKEN`, `MLS_WEBHOOK_SECRET`).
+
+Each entry carries purpose, default and behaviour-when-missing, so an operator can
+reason about a partial configuration instead of guessing. Closing note in the section:
+if you add a variable to the code, add it here in the same change.
+
+No code changed.
+
 ## [0.14.31] — 2026-12-08
 
 ### Docs — `MEMORY.md` corrected against reality
