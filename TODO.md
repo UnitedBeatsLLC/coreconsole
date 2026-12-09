@@ -73,17 +73,19 @@
       0.14.14–0.14.19 logged "Linting and checking validity of types ..."). The
       original disable was justified by `prisma/seed.ts` drift; that no longer holds.
       Keep it on — if `seed.ts` drifts again, fix or exclude THAT file.
-- [ ] **Silence the `jose` Edge-Runtime build warnings.** Build emits
-      "A Node.js API is used (CompressionStream) which is not supported in the Edge
-      Runtime" from `jose/dist/webapi/lib/deflate.js`. Non-fatal, but it is noise that
-      trains people to ignore build output.
+- [x] **Silence the `jose` Edge-Runtime build warnings.** Resolved. Verified
+      2026-12-08 against a full `next build`: **zero** `jose` / Edge-Runtime warnings
+      in the output (`grep -icE "jose" buildR.log` → 0). Not re-fixed here — the
+      underlying issue was already addressed and only this line lagged behind.
 - [x] **`next start` vs `output: standalone`** — decided. **`npm start`** runs
       `scripts/start-standalone.mjs`, which stages `.next/static` + `public/` and serves
       `.next/standalone/server.js`. That staging is load-bearing: `next build` copies
       neither tree into the standalone output, so raw `server.js` serves an unstyled
       skeleton while its logs look healthy. `npm run start:next` is kept only for parity.
-- [ ] **4 unused-var lint warnings** — `prisma/seed.ts` (`tags`, `city`, `state`) and
-      `src/app/api/contacts/[id]/route.ts` (`tags`). Harmless, cheap to clear.
+- [x] **4 unused-var lint warnings** — `prisma/seed.ts` (`tags`, `city`, `state`) and
+      `src/app/api/contacts/[id]/route.ts` (`tags`). Resolved. Verified 2026-12-08:
+      `npx eslint src prisma` exits **0 with zero output** across the whole project,
+      not just these files.
 - [x] **Dashboard consolidation** — done in v0.14.10. `src/app/page.tsx` is now a
       66-line shell delegating to `DashboardShell`, which unites all 23 previously
       unreachable components across 5 value-ranked sections (27 sub-tabs), code-split

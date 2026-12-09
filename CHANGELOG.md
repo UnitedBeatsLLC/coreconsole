@@ -8,6 +8,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.28] — 2026-12-08
+
+### Docs — three more "open" items were already done
+
+Continued the roadmap reconciliation from v0.14.27 and found the same drift in the P2
+list. All three were verified against a real run rather than assumed:
+
+| item | actual state | evidence |
+|---|---|---|
+| `jose` Edge-Runtime build warnings | resolved | full `next build` → **0** matches for `jose` |
+| 4 unused-var lint warnings | resolved | `npx eslint src prisma` → **exit 0, zero output** |
+| ESLint flat-config migration | complete | `eslint.config.mjs` present, `.eslintrc.json` gone, no deprecation warning |
+
+The `jose` entry is worth a note: it described a real warning ("a Node.js API is used
+(CompressionStream)…") that trained people to ignore build output. That is a genuine
+harm, and it is now gone — but the fix landed without the checklist being updated, so
+it kept appearing as future work.
+
+No code changed in this release. Each item is marked done with the command that proves
+it, so anyone can re-run the check instead of trusting the checkbox.
+
+**Remaining open work is now accurate:** the only real P1 is SMS/Email delivery
+(blocked on credentials), plus the recorded "do not delete these exports" trap and the
+longer-horizon dashboard consolidation.
+
 ## [0.14.27] — 2026-12-08
 
 ### Docs — roadmap reconciled with reality, and a false positive recorded
