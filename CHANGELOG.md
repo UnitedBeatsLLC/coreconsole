@@ -8,6 +8,88 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.36] — 2026-12-08
+
+### Feature — parity architecture (competitor-aligned UI + superior layer behind a switch)
+
+The product has two faces. `parity` shows exactly what a Lofty, GoHighLevel, kvCORE
+or Follow Up Boss user expects, in the place they expect it. `enhanced` additionally
+reveals everything we do better or that nobody else has. Superior work is always
+built and maintained — never deleted — just hidden by default.
+
+Why hide good work rather than lead with it:
+
+1. **Sales credibility.** A broker switching from Lofty can only judge us on whether
+   *their* workflow exists in *their* place. If the first screen is novel they cannot
+   evaluate it; they just feel lost.
+2. **An organising principle.** Every UI change now answers one question: "which
+   parity element is this, or which improvement does this unlock?" Work that answers
+   neither is not UI work.
+3. **A laboratory.** The same element can be implemented more than once, assigned to
+   different tenants or users, and compared — so we learn which ordering actually
+   wins instead of arguing about it.
+
+### `docs/parity/PARITY.md` — competitor element inventory
+
+**62 elements** catalogued across the shell, contacts, pipelines, automation,
+marketing, sales ops, reporting, and white-label. Each recorded as
+**meaning → appearance → function**, which is the unit the parity layer keys on, with
+per-competitor coverage across Lofty, GoHighLevel, kvCORE and Follow Up Boss.
+
+Notable asymmetries the inventory surfaced:
+
+- **Execution logs (A4)** are GoHighLevel's least-known and most useful feature — the
+  answer to "why did nothing happen?". Only GHL and kvCORE ship it well.
+- **Calculators (L5)** and **documents (L6)** are a kvCORE differentiator; neither
+  Lofty nor Follow Up Boss has them.
+- **Onboarding checklists (S8)** are near-universal except Lofty.
+- **Lead score (C10)** and **direct mail (M6)** are Lofty-specific strengths.
+
+### The line drawn from the start
+
+Parity matches **layout conventions, information architecture, terminology and
+capability** — not a competitor's logo, icon art, illustration set, exact typeface
+pairing, or decorative treatment. White-labeling already swaps the brand layer per
+brokerage, so cloning those assets buys nothing and only adds exposure. Structure and
+function are what make a product feel identical. Written into the spec as an explicit
+we-copy / we-do-not-copy table.
+
+### `src/lib/ui/parity.ts` — the switch
+
+Server-authoritative resolution (a client-only flag is trivially inspectable and
+inconsistent across a white-labelled deployment). Resolution order:
+
+```
+explicit per-feature override
+  -> experimental is OFF unless explicitly on
+  -> enhanced shows everything
+  -> parity shows parity-tier only
+```
+
+Three tiers: `parity` (competitors have it), `superior` (ours), `experimental`
+(variants under comparison). Unknown feature ids resolve to *hidden* with a
+`reason: 'unknown'`, so a typo fails visibly rather than silently showing an element
+it should not.
+
+`resolveVariant()` implements the laboratory: named alternative implementations of
+the same element (`contactToolbar` has `loft`/`fub` orderings; `shellSidebar` has
+`grouped`/`flat`). An invalid preference degrades to a working default, never to a
+blank element.
+
+### Reconciliation task discovered — act on this first
+
+The deployed instance at `excellegacyrealtygroup.site` already ships routes this
+repo's `TODO.md` lists as incomplete: `calculators`, `contracts`, `campaigns`,
+`deals`, `settings?tab=voice`, `settings?tab=integrations`, `marketing/text-codes`,
+and `legacyleads` (OmniLead Nexus). Work that is already done must not be rebuilt,
+and gaps `TODO.md` believes exist may already be closed. Recorded in `PARITY.md` §4.
+
+### Tests
+
+22 new tests covering every resolution rule, variant fallback, and a coverage
+assertion that the catalogue declares all 62 competitor elements. **103 tests
+passing** (was 81).
+
 ## [0.14.35] — 2026-12-08
 
 ### Tooling — real CDP browser audit harness (`tools/cdp-audit/`)
