@@ -8,6 +8,66 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.39] — 2026-12-08
+
+### `docs/parity/AICRM-GAP-MAP.md` — competitor inventory mapped against the deployed product
+
+Read `aicrm/src/components/dashboard/SidebarNav.tsx` (435 lines) and mapped all 62
+competitor elements onto what actually ships. This turns the parity programme from a
+spec into a work list.
+
+### What `aicrm`'s shell already does well
+
+`SidebarNav.tsx` is already **value-ordered** — its own comment says "Ordered by
+business value: the highest-frequency, highest-impact groups first" — and every group
+header carries an info badge explaining its purpose. That is *better* than the
+competitor default: Lofty and GHL organise by module taxonomy, not operator priority.
+**Keep it.** This is an existing advantage, not parity debt.
+
+Six groups: Today's Work (6 items), Outreach & Marketing (12), Properties & Data (7),
+Intelligence (3), Automation & AI (8), Platform (10).
+
+### The shape of the gap
+
+**Covered already:** S1, S3, C1–C18, P1–P6, A1–A3, M1–M3, M7, L1, L4, L5, L6,
+R1, R2, R4, W2, W5.
+
+**Unverified — and every one is a global-shell or detail-page element:**
+S2 global search / ⌘K, S5 notifications bell, S6 account menu, S7 role/scope switcher,
+S8 onboarding checklist, C10 lead score, A4 execution logs, M4 reputation/reviews,
+R3 attribution, R6 custom report builder, W4 permissions.
+
+That pattern is the useful finding: **the nav is strong; what is unverified is
+everything above or inside it.** One pass over `dashboard/layout.tsx` (187 lines) plus
+three detail pages closes most of it.
+
+**Absent entirely:** S8 onboarding checklist, M4 reputation/reviews, R6 custom report
+builder.
+
+### Beyond parity — 14 surfaces the competitors do not have
+
+`AgentCore Console`, `AI Avatar Video`, `AI Content Gen`, `Media Studio`, `Lead Map`,
+`Foreclosures`, `Data Quality`, `Objection Handling`, `Live Portal View`,
+`Trust Funding Course`, `TSF Master Bundle`, `Investment Calculators`,
+`Document Vault`, `Sync Queue`.
+
+**L5 calculators and L6 documents are both beyond parity** — calculators exist only at
+kvCORE among the four competitors, documents likewise. Both already ship in `aicrm`.
+
+These 14 are exactly what the "hide by default, flip to reveal" switch is for.
+
+### Next pass, in order
+
+1. Verify shell elements (S2, S5, S6, S7) in `dashboard/layout.tsx` — cheapest
+   high-value parity adds, because they are what makes a product feel familiar before
+   the user clicks anything.
+2. Check `Workflows` for execution logs (A4) — GHL's least-known, most useful feature.
+3. Then C10 lead score and R3/R6 reporting.
+4. Leave all 14 superior surfaces alone; wire them to the flag system instead.
+
+`coreconsole/src/lib/ui/parity.ts` needs porting to `aicrm` once the shell inventory
+is confirmed, so those 14 can go behind the switch without being deleted.
+
 ## [0.14.38] — 2026-12-08
 
 ### RESOLVED — the second codebase is `workspace/aicrm/`, and it is the deployed product
