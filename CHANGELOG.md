@@ -8,6 +8,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.33] — 2026-12-08
+
+### Docs — a second CRM UI is publicly reachable in `public/`
+
+Investigated the `npm run start:proto` entrypoint flagged last pass. It is not a
+second application in the way I first assumed — `server.js` is only a 19-line static
+file server — but what it serves turned out to be more interesting.
+
+`public/` contains a **complete prototype CRM interface**: `index.html` (116 lines),
+`app.js` (20 KB, carrying its own agent roster and business logic), and `styles.css`
+(4.6 KB). Because `public/` is Next's static asset directory, those are reachable
+through the real product:
+
+```
+GET /aicrm/app.js      -> 200
+GET /aicrm/styles.css  -> 200
+GET /aicrm/index.html  -> 200
+```
+
+Verified against the running server, not inferred. `server.js` additionally prints
+`AICRM running at http://localhost:4173`, which presents a static file server as
+though it were the product.
+
+**Two corrections to what I expected going in**, both caught by checking first:
+
+- These files are **not** in `.next/standalone/public/`, so they do *not* ship via
+  `scripts/start-standalone.mjs`. My initial claim that they ship in every deployment
+  was wrong; they reach production only through `next dev` / `next start`.
+- `server.js` is not the merged Express CRM app I expected — it is 19 lines of static
+  file serving.
+
+**Deliberately not archived.** Commit `5e27002` is titled "Retain WIP", so keeping this
+was an explicit decision and not mine to reverse quietly. Recorded as an open question
+instead: should a second, competing CRM UI be publicly reachable at all? The options
+are laid out in `TODO.md` — archive it and drop `start:proto`, or move it out of
+`public/` so it stays in-tree but stops being served.
+
+No code changed.
+
 ## [0.14.32] — 2026-12-08
 
 ### Docs — complete environment variable reference in `DEPLOY.md`

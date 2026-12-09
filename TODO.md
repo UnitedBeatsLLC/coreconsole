@@ -58,6 +58,26 @@
 
 ## 🟡 P2 — Quality & Polish
 
+- [ ] **Decide what to do with the prototype SPA in `public/`.** Verified 2026-12-08:
+      `public/` contains a complete second CRM interface — `index.html` (116 lines),
+      `app.js` (20 KB, includes its own agent roster and business logic), `styles.css`
+      (4.6 KB) — plus `server.js`, a 19-line static server that serves them on port 4173
+      and prints `AICRM running at http://localhost:4173` as though it were the product.
+
+      **Confirmed reachable through the real app:** `GET /aicrm/app.js`,
+      `/aicrm/styles.css`, `/aicrm/index.html` all return **200** from the running Next
+      server. `public/` is Next's static asset directory, so a leftover prototype UI is
+      publicly reachable in any deployment of the real thing.
+
+      **Not** present in `.next/standalone/public/`, so it does not ship via
+      `scripts/start-standalone.mjs` — only via `next dev` / `next start`.
+
+      Deliberately NOT archived: commit `5e27002` says "Retain WIP", so keeping it was
+      an explicit decision and is not mine to reverse silently. The open question is
+      whether a second, competing CRM UI should be publicly reachable at all. Options:
+      move to `archive/prototype-spa/` (and drop `start:proto`), or relocate outside
+      `public/` so it stops being served while staying in-tree.
+
 - [ ] **Do NOT delete `KernelHealth` / `MemoryEntry` in `src/lib/hypernexus/client.ts`**
       despite tooling flagging them as unused exports. Investigated 2026-12-08 and
       they are **load-bearing**: `KernelHealth` is the return type of
