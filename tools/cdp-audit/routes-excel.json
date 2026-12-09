@@ -1,0 +1,119 @@
+{
+  "base": "https://excellegacyrealtygroup.site",
+  "discoveredAt": "2026-12-09T12:37:22.711Z",
+  "meta": {
+    "title": "RealEstateCRM | Excel Legacy Realty Group",
+    "isNext": false,
+    "rootChildCount": 0,
+    "bodyTextLength": 2030,
+    "hasLoginForm": false,
+    "viewport": {
+      "w": 756,
+      "h": 488
+    }
+  },
+  "navText": [],
+  "buttons": [],
+  "links": [
+    "/",
+    "/dashboard",
+    "/dashboard/listings",
+    "/dashboard/workflows?tab=foreclosure-intake",
+    "/dashboard/workflows?tab=listing-entry",
+    "/dashboard/workflows?tab=offer-draft",
+    "/trust-course",
+    "/trust-services"
+  ],
+  "sameOriginTabs": [
+    {
+      "id": "397695D709038DE3D3782A1A431255D7",
+      "url": "https://excellegacyrealtygroup.site/dashboard/marketing/text-codes",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "1FD05F36AD6E3A047D3BA6033E187A34",
+      "url": "https://excellegacyrealtygroup.site/dashboard/deals",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "37CDF8B6C9D49F45FD573155BABEA165",
+      "url": "https://excellegacyrealtygroup.site/legacyleads",
+      "title": "OmniLead Nexus"
+    },
+    {
+      "id": "908FA027433FB561EE8B9F41F6B1D0EF",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "6ED8E3B81324CEA3BCFDCA385487B8D7",
+      "url": "https://excellegacyrealtygroup.site/dashboard/campaigns",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "A0527A7758DEF0F495ABF56B7CE8CC28",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "82AA43A1B253DA4D1BF1EB53FEA3E98F",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "35B12599B73B59235B73C7A4A7B546A8",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "6077932DBAFEF87E3A2F8556971AB753",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "C1015BCB1E47869A90249F4FCE25E00C",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "2FD3117E6FE3EA2E52253469BBECB23A",
+      "url": "https://excellegacyrealtygroup.site/dashboard/calculators",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "3AB1B2C051F7F18DB3FF72E850EE4790",
+      "url": "https://excellegacyrealtygroup.site/dashboard/contracts",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "E098E93B1F5C3A06B91D60706AF1E790",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings?tab=voice",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "B114AF0601350C140E7E050B6A4C0832",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings?tab=voice",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "2821794679AFAAE873957767D37CA86A",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings?tab=integrations",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "CBB126795A765D400A80D37324A30FA6",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings?tab=integrations",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "298DA6968B99A9DB348D2F5EBE94D2B5",
+      "url": "https://excellegacyrealtygroup.site/dashboard/settings?tab=integrations",
+      "title": "RealEstateCRM | Excel Legacy Realty Group"
+    },
+    {
+      "id": "56D6EF202BDE246653B6A50A0ADC6986",
+      "url": "https://excellegacyrealtygroup.sitec/Program%20Files/Git/dashboard/settings",
+      "title": "excellegacyrealtygroup.sitec"
+    }
+  ]
+}

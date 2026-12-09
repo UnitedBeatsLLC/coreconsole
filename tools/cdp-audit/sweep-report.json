@@ -1,0 +1,591 @@
+{
+  "base": "https://excellegacyrealtygroup.site",
+  "startedAt": "2026-12-09T12:47:53.476Z",
+  "browser": "Edg/158.0.4370.61",
+  "routeCount": 18,
+  "totals": {
+    "consoleErrors": 0,
+    "uncaught": 0,
+    "networkFailures": 0,
+    "httpErrors": 1
+  },
+  "results": [
+    {
+      "route": "/",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 2,
+        "rootTag": "main.min-h-screen",
+        "bodyTextLength": 2030,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 0,
+          "inputs": 0,
+          "links": 12,
+          "tabs": 0,
+          "navRegions": 0
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/Program%20Files/Git/dashboard/settings",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 1,
+        "rootTag": "div",
+        "bodyTextLength": 54,
+        "rendered": false,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 0,
+          "inputs": 0,
+          "links": 1,
+          "tabs": 0,
+          "navRegions": 0
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [
+        {
+          "level": "browser-error",
+          "text": "Failed to load resource: the server responded with a status of 404 ()",
+          "source": "network",
+          "url": "https://excellegacyrealtygroup.site/Program%20Files/Git/dashboard/settings"
+        }
+      ],
+      "networkFailures": [],
+      "httpErrors": [
+        {
+          "url": "https://excellegacyrealtygroup.site/Program%20Files/Git/dashboard/settings",
+          "status": 404,
+          "statusText": "",
+          "mime": "text/html",
+          "fromDiskCache": false,
+          "fromServiceWorker": false
+        }
+      ]
+    },
+    {
+      "route": "/dashboard",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 13173,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 145,
+          "inputs": 4,
+          "links": 152,
+          "tabs": 0,
+          "navRegions": 3
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/calculators",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 4902,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 71,
+          "inputs": 7,
+          "links": 68,
+          "tabs": 0,
+          "navRegions": 3
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/campaigns",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 5986,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 122,
+          "inputs": 15,
+          "links": 68,
+          "tabs": 0,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/contracts",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 3896,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 63,
+          "inputs": 3,
+          "links": 68,
+          "tabs": 0,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/deals",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 4328,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 63,
+          "inputs": 3,
+          "links": 75,
+          "tabs": 0,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/listings",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 4640,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 64,
+          "inputs": 12,
+          "links": 68,
+          "tabs": 0,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/marketing/text-codes",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 4475,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 66,
+          "inputs": 4,
+          "links": 68,
+          "tabs": 3,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/settings",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 6526,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 104,
+          "inputs": 10,
+          "links": 69,
+          "tabs": 11,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/settings?tab=integrations",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 6526,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 104,
+          "inputs": 10,
+          "links": 69,
+          "tabs": 11,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/settings?tab=voice",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 4693,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 77,
+          "inputs": 4,
+          "links": 69,
+          "tabs": 11,
+          "navRegions": 2
+        },
+        "forms": [
+          {
+            "action": "(none)",
+            "method": "GET"
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/workflows?tab=foreclosure-intake",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 7042,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 78,
+          "inputs": 25,
+          "links": 69,
+          "tabs": 5,
+          "navRegions": 4
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/workflows?tab=listing-entry",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 6910,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 78,
+          "inputs": 14,
+          "links": 69,
+          "tabs": 5,
+          "navRegions": 4
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/dashboard/workflows?tab=offer-draft",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 5,
+        "rootTag": "div.flex",
+        "bodyTextLength": 6388,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 78,
+          "inputs": 12,
+          "links": 69,
+          "tabs": 5,
+          "navRegions": 4
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/legacyleads",
+      "probe": {
+        "title": "OmniLead Nexus",
+        "rootChildCount": 2,
+        "rootTag": "div.flex",
+        "bodyTextLength": 770,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 4,
+          "inputs": 1,
+          "links": 8,
+          "tabs": 0,
+          "navRegions": 2
+        },
+        "forms": []
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/trust-course",
+      "probe": {
+        "title": "RealEstateCRM | Excel Legacy Realty Group",
+        "rootChildCount": 2,
+        "rootTag": "main.min-h-screen",
+        "bodyTextLength": 2811,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 0,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 3,
+          "inputs": 9,
+          "links": 2,
+          "tabs": 0,
+          "navRegions": 0
+        },
+        "forms": [
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    },
+    {
+      "route": "/trust-services",
+      "probe": {
+        "title": "Personal Property Trust Services, Documents & Complete Course | Excel Legacy Realty Group | Excel Legacy CRM",
+        "rootChildCount": 3,
+        "rootTag": "main.min-h-screen",
+        "bodyTextLength": 9555,
+        "rendered": true,
+        "isNext": true,
+        "skeletons": 0,
+        "imgCount": 1,
+        "brokenImgs": [],
+        "overflowX": false,
+        "interactive": {
+          "buttons": 5,
+          "inputs": 19,
+          "links": 4,
+          "tabs": 0,
+          "navRegions": 0
+        },
+        "forms": [
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          },
+          {
+            "action": "(none)",
+            "method": "GET"
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "consoleWarnings": [],
+      "uncaught": [],
+      "logEntries": [],
+      "networkFailures": [],
+      "httpErrors": []
+    }
+  ]
+}

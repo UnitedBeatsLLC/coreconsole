@@ -8,6 +8,64 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.35] — 2026-12-08
+
+### Tooling — real CDP browser audit harness (`tools/cdp-audit/`)
+
+The QA blocker is cleared: Edge is now exposing CDP on `127.0.0.1:9222`, so the
+browser audit can actually run.
+
+Built a raw CDP client (`cdp.mjs`), a route discovery pass (`discover-routes.mjs`),
+and a full telemetry sweep (`sweep-routes.mjs`). Raw protocol rather than
+Puppeteer/Playwright because those **launch** a browser, and the requirement is to
+**attach** to the user's running Edge without touching their profile or open tabs.
+The harness opens its own tab per sweep and closes only what it created.
+
+### Audit result — `excellegacyrealtygroup.site` (RealEstateCRM)
+
+18 routes swept. **Zero console errors, zero uncaught exceptions, zero failed
+network requests.** One HTTP 404. The application is clean at the route level.
+
+| signal | count |
+|---|---|
+| console errors | 0 |
+| uncaught exceptions | 0 |
+| failed network requests | 0 |
+| HTTP 4xx/5xx | 1 |
+
+Two findings beyond the totals:
+
+- **Route inventory is wider than the landing page reveals.** DOM discovery from `/`
+  found 8 links; the true inventory is 18. Eight routes are live and working with no
+  link from the public page — including `calculators`, `contracts`, `campaigns`,
+  `settings?tab=voice`, `settings?tab=integrations`, and `legacyleads` (OmniLead
+  Nexus). Several of these correspond to items `TODO.md` still lists as incomplete in
+  this repo, which is worth reconciling.
+- **A mangled Windows path shipped as a route.** `/Program%20Files/Git/dashboard/settings`
+  is `C:\Program Files\Git\...` URL-encoded into a URL. It 404s and renders nothing.
+
+### Two methodology corrections — verify before reporting
+
+Both were my own probe's signals, caught by checking instead of trusting:
+
+1. `rootChildCount` reported `root=0` on healthy routes and would have been a fleet
+   of false "blank shell" defects. The selector matched an anonymous empty wrapper;
+   one such route had 13k characters of text and 152 links. Replaced with a
+   `rendered` signal (text length + control count).
+2. Framework detection reported `isNext: false` on a Next.js app. The probe looked
+   for `#__NEXT_DATA__` (Pages Router); this is **Next 15 App Router** — evidenced by
+   `next-route-announcer` and `script[id^="_R_"]`.
+
+Fourth and fifth times this session that verification caught a signal about to
+become a wrong claim. The pattern is now documented in the audit report itself.
+
+### Coordination with Muse.ai — blocked, not faked
+
+The Muse.ai tab is on the product **login/landing page** ("Log in or create an
+account"), exposing 1 input and 3 buttons, with no transcript and no composer. There
+is no project chat thread to coordinate with. No authentication was attempted. The
+dual-agent cross-check needs the user to log in and open this project's thread.
+
 ## [0.14.34] — 2026-12-08
 
 ### Docs — handoff addendum for v0.14.30 → v0.14.33
