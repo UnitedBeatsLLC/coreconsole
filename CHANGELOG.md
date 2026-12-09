@@ -8,6 +8,57 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.40] — 2026-12-08
+
+### Correction — the `aicrm` shell is at parity; five gap-map claims were wrong
+
+Verified `aicrm/src/app/dashboard/layout.tsx` against the "unverified / absent" list in
+`AICRM-GAP-MAP.md` (v0.14.39). **All five shell elements exist.**
+
+| element | v0.14.39 claimed | verified as |
+|---|---|---|
+| S2 global search / ⌘K | "not visible in nav" | `CommandPalette` (line 136) |
+| S5 notifications bell | "not visible in nav" | `NotificationDropdown` (line 152) |
+| S6 account/avatar menu | "not visible in nav" | `UserProfileDropdown` |
+| S7 role/scope switcher | "not visible in nav" | `WorkspaceSwitcher` (line 153) |
+| S8 onboarding checklist | **"absent entirely"** | `OnboardingTour` |
+
+The layout also renders `ThemeToggle`, `LeadAlertListener`, `DashboardHeaderActions`,
+`CommunicationsHub`, `AIChat`, `MobileNav` — a fuller shell than any of the four
+competitors ship.
+
+**S1–S8 are all present. The shell is effectively at parity already.**
+
+### Root cause — I checked the wrong file
+
+Absence was inferred from `SidebarNav.tsx`, but the shell lives in `dashboard/layout.tsx`.
+**"Not present in the file I looked at" is not "absent."**
+
+This is the seventh time this session that verification caught a wrong claim — and the
+third that had already been committed (v0.14.37's route-provenance error, and now
+this). The distinguishing failure mode is the same one: **a negative claim built from
+an incomplete search.** A positive claim ("X exists") is cheap to prove. A negative
+claim ("X is absent") requires the search to have covered where X would live.
+
+Worth stating as a rule: *before writing "absent", name the file where it would be.*
+
+### What remains
+
+Six **page-scoped** elements across four pages — nothing shell-level is missing:
+
+| element | page |
+|---|---|
+| C10 lead score + trend | `Leads & Contacts` |
+| A4 execution logs | `Workflows` |
+| M4 reputation/reviews | `Outreach & Marketing` |
+| R3 attribution reporting | `Reporting & Analytics` |
+| R6 custom report builder | `Reporting & Analytics` |
+| W4 permissions/roles | `Settings` |
+
+A small, cheap audit. With the shell confirmed at parity, **porting `parity.ts` to
+`aicrm` is now the highest-value build step** — it lets the 14 superior surfaces go
+behind the switch without being deleted.
+
 ## [0.14.39] — 2026-12-08
 
 ### `docs/parity/AICRM-GAP-MAP.md` — competitor inventory mapped against the deployed product

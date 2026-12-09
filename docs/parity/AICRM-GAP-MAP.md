@@ -53,29 +53,46 @@ priority. Keep it.
 | **W2** branded shell | `Agent Websites`, `Website Builder` | |
 | **W5** integrations | `Integrations`, `Partners`, `Sync Queue` | |
 
-### Gaps to verify — may exist inside a page rather than in the nav
+### Gaps — corrected after checking the RIGHT file
 
-These are the elements competitors have that I could **not** confirm from the shell
-alone. Each needs a page-level check before it is called missing.
+> **Correction, same day.** The first version of this section listed S2, S5, S6, S7 as
+> "not visible in nav" and S8 as "absent entirely". **All five exist.**
+>
+> Root cause: I inferred absence from `SidebarNav.tsx`, but the shell lives in
+> `dashboard/layout.tsx`. I checked the wrong file. **"Not present in the file I
+> looked at" is not "absent."** Verified 2026-12-08 against `dashboard/layout.tsx`:
+>
+> | element | was claimed | verified as |
+> |---|---|---|
+> | **S2** global search / ⌘K | not visible in nav | `CommandPalette` ✓ (line 136) |
+> | **S5** notifications bell | not visible in nav | `NotificationDropdown` ✓ (line 152) |
+> | **S6** account/avatar menu | not visible in nav | `UserProfileDropdown` ✓ |
+> | **S7** role/scope switcher | not visible in nav | `WorkspaceSwitcher` ✓ (line 153) |
+> | **S8** onboarding checklist | **absent entirely** | `OnboardingTour` ✓ |
+>
+> The layout also renders `ThemeToggle`, `LeadAlertListener`, `DashboardHeaderActions`,
+> `CommunicationsHub`, `AIChat`, `MobileNav` — a fuller shell than any of the four
+> competitors ship.
+>
+> **The shell is effectively at parity already.** S1–S8 are all present.
+
+### Still unverified — these are detail-page elements, not shell
+
+These live inside pages rather than the shell, so a layout check cannot settle them.
+Each needs a page-level read before it is called missing.
 
 | element | competitor | where it would live | status |
 |---|---|---|---|
-| **S2** global search / ⌘K palette | all four | global shell | **not visible in nav** |
-| **S5** notifications bell | all four | global shell | **not visible in nav** |
-| **S6** account/avatar menu | all four | global shell | **not visible in nav** |
-| **S7** role/scope switcher | all four | global shell | **not visible in nav** |
-| **S8** onboarding checklist | GHL, kvCORE, FUB | first-run overlay | **absent** |
 | **C10** lead score + trend | Lofty, kvCORE | `Leads & Contacts` columns | unverified |
 | **A4** execution logs | GHL, kvCORE | inside `Workflows` | unverified |
-| **M4** reputation/reviews | GHL, kvCORE | `Outreach & Marketing` | **absent** |
+| **M4** reputation/reviews | GHL, kvCORE | `Outreach & Marketing` | unverified — no nav item |
 | **R3** attribution/source reporting | all four | `Reporting & Analytics` | unverified |
-| **R6** custom report builder | GHL, kvCORE | `Reporting & Analytics` | **absent** |
+| **R6** custom report builder | GHL, kvCORE | `Reporting & Analytics` | unverified — no nav item |
 | **W4** permissions/roles | all four | `Settings` | unverified |
 
-**The pattern in the gaps:** every one is a *global shell* element or a *detail-page*
-element. The nav is strong; what is unverified is everything that lives above or
-inside it. That is a focused, cheap audit — one pass over `dashboard/layout.tsx` plus
-the three detail pages closes most of it.
+**Remaining gap is now narrow and page-scoped.** Nothing shell-level is missing; what
+is left is 6 detail-page elements across 4 pages (`Leads & Contacts`, `Workflows`,
+`Reporting & Analytics`, `Settings`). That is a small, cheap audit.
 
 ### Beyond parity — `aicrm` leads the competitors
 
@@ -93,14 +110,14 @@ That is 14 surfaces with no competitor equivalent — which is exactly what the
 
 ## Recommended next pass
 
-1. **Verify the shell elements (S2, S5, S6, S7)** by reading `dashboard/layout.tsx`
-   (187 lines). If any are absent, they are the cheapest high-value parity adds —
-   they are what makes a product *feel* familiar before the user clicks anything.
+1. ~~Verify shell elements (S2, S5, S6, S7) in `dashboard/layout.tsx`~~ — **done,
+   all present.** The shell is at parity.
 2. **Check `Workflows` for execution logs (A4).** GoHighLevel's least-known and most
    useful feature; the answer to "why did nothing happen?". Worth parity.
-3. **Then Contacts columns (C10) and Reporting (R3, R6).**
+3. **Then the 5 remaining page-scoped elements:** C10 lead score (in `Leads &
+   Contacts`), R3 + R6 reporting, W4 permissions (in `Settings`), M4 reputation.
 4. **Leave everything in "beyond parity" alone** — wire it to the flag system instead.
 
 The flag + mode system (`coreconsole/src/lib/ui/parity.ts`) needs porting to `aicrm`
-once the shell inventory is confirmed, so the 14 superior surfaces can go behind the
-switch without being deleted.
+so the 14 superior surfaces can go behind the switch without being deleted. With the
+shell confirmed at parity, that port is now the highest-value build step.
