@@ -124,6 +124,65 @@ and lazy-load, not create/edit/delete), and the longer-horizon dashboard consoli
   are not.
 - **Verify before deleting.** See section 3 above.
 
+
+## Addendum — v0.14.30 → v0.14.33 (post-handoff work)
+
+Four documentation-and-verification releases after the main handoff above. No
+production code changed in any of them; each corrected or documented something that
+would otherwise mislead the next person.
+
+| v | what |
+|---|---|
+| 0.14.30 | Session 8 handoff written (the section above). |
+| 0.14.31 | **`MEMORY.md` corrected.** It claimed "Next.js 16" (actually **15.5.27**) and "PostgreSQL" (actually **dual-mode**: `PrismaPg` when `DATABASE_URL` is `postgresql://`, else `PrismaLibSql` defaulting to `file:./dev.db`). Added a Critical Gotchas section. |
+| 0.14.32 | **`DEPLOY.md` env reference.** The code reads **21** environment variables; the guide documented **3**. Added all of them with purpose, default, and behaviour-when-missing. |
+| 0.14.33 | **Prototype SPA in `public/`** documented (see below). |
+
+### The prototype SPA — a second CRM UI, publicly reachable
+
+`public/` holds a complete prototype interface: `index.html` (116 lines), `app.js`
+(20 KB with its own agent roster and business logic), `styles.css`. Because `public/`
+is Next's static asset directory, it is reachable through the real product — verified
+live, not inferred:
+
+```
+GET /aicrm/app.js      -> 200
+GET /aicrm/styles.css  -> 200
+GET /aicrm/index.html  -> 200
+```
+
+`npm run start:proto` runs `server.js`, a 19-line static file server for those files,
+and prints `AICRM running at http://localhost:4173` as though it were the product.
+
+**Not archived on purpose.** Commit `5e27002` is titled "Retain WIP", so keeping it was
+an explicit decision. The open question for the owner: should a second, competing CRM
+UI be publicly reachable at all? Options are in `TODO.md` — archive and drop
+`start:proto`, or move it out of `public/` so it stays in-tree but stops being served.
+
+### A recurring lesson worth carrying forward
+
+**Three times in this session, checking before acting caught me about to ship a wrong
+claim.** Specifically: `KernelHealth`/`MemoryEntry` were flagged as dead but are
+load-bearing; the Prisma `url` claim looked false but was true (`PropertyImage.url` is
+a model field, not the datasource property); and the prototype SPA looked like it
+shipped in every deployment but does not (absent from `.next/standalone/public/`).
+
+The pattern: tooling output and first impressions are *evidence*. Every one of these
+would have been a confident, wrong "fix" if I had acted on the signal instead of
+verifying it. Verify against the signatures, the registration site, or a live request
+— then act.
+
+### Still gated (unchanged)
+
+| work | needs |
+|---|---|
+| SMS/Email delivery — the only real P1 | Resend + Twilio API keys |
+| Deploy | a target; nothing is deployed anywhere |
+| CDP dual-agent audit | Edge with `--remote-debugging-port=9222` |
+| Muse.ai coordination | which thread is this project's |
+| Prototype SPA disposition | an owner decision |
+| Upstream tracking | is `coreconsole` a fork or the root repo? (`origin` is the only remote) |
+
 # HANDOFF — 2026-12-08 (Session 7) — v0.14.20
 
 > **Successor models start here.** This supersedes the Session 6 handoff below it,

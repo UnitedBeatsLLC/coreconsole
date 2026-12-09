@@ -8,6 +8,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.34] — 2026-12-08
+
+### Docs — handoff addendum for v0.14.30 → v0.14.33
+
+Extended `HANDOFF.md` to cover the four releases that landed after the main handoff
+was written, so a successor gets the full picture rather than stopping at v0.14.29.
+
+Records the `MEMORY.md` version/database corrections, the `DEPLOY.md` environment
+reference (21 variables read, 3 documented), and the prototype SPA finding.
+
+### The lesson worth carrying out of this session
+
+Stated explicitly in the handoff because it recurred: **three times, checking before
+acting caught me about to ship a wrong claim.**
+
+- `KernelHealth` / `MemoryEntry` were flagged as dead exports. They are load-bearing.
+- The Prisma `url` documentation claim looked false. It was true — `PropertyImage.url`
+  is a model field, not the datasource property.
+- The prototype SPA looked like it shipped in every deployment. It does not; it is
+  absent from `.next/standalone/public/`.
+
+Each would have been a confident, wrong "fix" if I had acted on the signal instead of
+verifying it. Tooling output is evidence, not a verdict. Written down so the pattern
+outlives the session.
+
+No code changed.
+
 ## [0.14.33] — 2026-12-08
 
 ### Docs — a second CRM UI is publicly reachable in `public/`
