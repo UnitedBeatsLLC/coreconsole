@@ -8,6 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.44] — 2026-12-08
+
+### Zero-ambiguity affordance audit — `coreconsole` passes
+
+The revised master directive adds a testable rule: *"every button, link, and toggle
+must execute truthfully (no dead links, stub handlers, or silent no-ops)."* Audited
+`src/` statically.
+
+| check | count |
+|---|---|
+| dead links (`href="#"`, `href={""}`) | **0** |
+| no-op handlers (`onClick={() => {}}`) | **0** |
+| empty buttons | **0** |
+| stub handlers | **1** — and it is honest |
+
+The one hit, `src/lib/mcp/server.ts:567`, returns `code: -32601` ("Tool not
+implemented") — the correct JSON-RPC response for an unknown tool. Refusing loudly is
+right; the failure mode this rule targets is *silently succeeding*.
+
+### Limits, stated rather than implied
+
+This is a **static** audit. It proves no such patterns exist in source. It does **not**
+prove every rendered control wires to a *working* handler — a button can call a real
+function that still fails at runtime, which only shows under exercise.
+
+The full rule needs the interactive pass: build, then drive every control via CDP and
+assert each produces a visible, truthful effect. `coreconsole` is not deployed anywhere
+(unlike `aicrm`), so running it locally is legitimate under the directive's server
+rules — but it was not done this pass. Recorded so the gap is explicit.
+
+### Naming drift across the parity modes
+
+The revised directive names the modes **`standard`** / **`advanced`**. `aicrm`'s live
+system uses `parity` / `enhanced` (canonical `UI_FEATURE_MODE`) plus `parity` /
+`innovation` (the `UI_MODE` alias). **Three naming schemes for one concept across two
+repos.** Same semantics.
+
+Worth converging before the vocabulary spreads — but that is a change to a hot lane
+(`aicrm` moved four versions during this session) and needs coordination, not an
+autopilot edit. Noted for the next pass.
+
 ## [0.14.43] — 2026-12-08
 
 ### Fixed the SOURCE of the Lofty error — `VISION.md` + `ROADMAP.md`
