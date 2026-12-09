@@ -8,6 +8,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.26] — 2026-12-08
+
+### Feature — the campaign scheduler actually schedules
+
+The hourly `campaign-scheduler` Inngest function looked finished: it was registered,
+it had a cron, it returned `{ processed: N }`. It was not. Its fetch step was a stub —
+`// Prisma call would go here`, returning `[]` — and the `campaign/execute.step` event
+it dispatched **had no handler at all**. So it ran every hour, reported `processed: 0`,
+and no campaign ever moved. Another "looks wired, isn't" gap of the same family as the
+local model bridge.
+
+**Fetch step is now real.** Queries `CampaignExecutionLog` rows with `status: "queued"`
+on campaigns whose `status` is `ACTIVE`, oldest first, capped at 50 per tick. Scoping
+to `ACTIVE` is deliberate: a DRAFT campaign has not launched and a PAUSED one was
+stopped on purpose, so neither should have its queue drained just because rows exist —
+those rows wait and run when the campaign is activated.
+
+**New `campaignStepExecutor`** consumes the dispatched events, and is registered in
+`/api/inngest` — without that registration the tick would fan out events nothing
+consumes, which is exactly the half-wired state being closed here.
+
+Two correctness properties this leans on:
+
+- **No double-sending.** A step is *claimed* atomically before any side effect, via
+  `updateMany` filtered on `status: "queued"`. The returned count is the race
+  resolution: 0 means someone else owns it, so we do nothing. A read-then-write would
+  let two overlapping events both see `queued` and both send.
+- **Honest status.** `status` is the only record of what happened to a lead. A row is
+  marked `completed` only once the thing it describes really happened; an unconfigured
+  delivery provider is recorded as `failed` with the reason, never as contacted. A
+  thrown error still lands on a terminal status so no row is stranded in `processing`,
+  which is indistinguishable from work in flight.
+
+Also fixed while wiring it: the trigger belongs *inside* the `createFunction` config in
+this Inngest version (matching the cron function above it), not as a third argument —
+caught by `tsc` before it could ship.
+
+`tsc` clean, `eslint` clean, **all 81 tests pass**, `next build` exits 0 (54/54).
+
 ## [0.14.25] — 2026-12-08
 
 ### Feature — local model bridge: Hermes Agent / OpenClaw actually work now
