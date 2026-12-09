@@ -8,6 +8,58 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.37] — 2026-12-08
+
+### Correction — `excellegacyrealtygroup.site` is NOT deployed from this repo
+
+`docs/parity/PARITY.md` §4 (shipped in v0.14.36) claimed the deployed instance
+"already ships routes this repo's `TODO.md` lists as incomplete" and made reconciling
+the two the first task of the parity programme. **That claim was wrong.** Corrected.
+
+Verified by searching this repo for every deployed route name. Results: `legacyleads`,
+`OmniLead`, `text-codes`, `tab=voice`, `tab=integrations`, `dashboard/calculators`,
+`dashboard/contracts`, `dashboard/campaigns`, `dashboard/deals`, `trust-course`,
+`trust-services` — **zero matching files in all cases.** The only `calculators` and
+`contracts` hits anywhere in this repo were my own `src/lib/ui/parity.ts` (a feature
+id, and a "Type contracts" comment).
+
+The route trees do not even overlap in shape:
+
+| | this repo (AiCRM) | excellegacyrealtygroup.site (RealEstateCRM) |
+|---|---|---|
+| dashboard home | `/` — 66-line shell over `DashboardShell`, 5 sections / 27 sub-tabs | `/dashboard/*` |
+| entity routes | `/contacts`, `/(auth)/*`, `/api/*` (54 routes) | `/dashboard/{leads,deals,campaigns,calculators,contracts,settings}` |
+| unique | HyperNexus, Inngest, MCP, pipelines, funnels | `legacyleads`, voice + integrations tabs, trust pages |
+
+This repo's `src/app/` is `(auth)`, `api`, `contacts`, `page.tsx` — there is **no
+`/dashboard/*` route tree here at all**.
+
+**Two distinct codebases serving the same industry.** No shared source, no submodule
+relationship, no route overlap to reconcile.
+
+### What replaces the reconciliation task
+
+An owner question, and it is the highest-value thing to resolve before more parity
+elements are built, because it changes which codebase the programme applies to:
+
+1. Are both meant to be **one product**? If RealEstateCRM is the customer-facing
+   deployment and AiCRM is the engine, parity should target the *deployed* surface —
+   which already has `calculators`, `contracts`, `deals`, voice and integrations this
+   repo lacks entirely.
+2. Or are they **separate products**? Then this repo needs those surfaces built as
+   parity elements (L4–L6, W5, plus voice/omnichannel), and the deployed site is a
+   reference implementation to learn from rather than merge with.
+3. Either way: **do not rebuild what the deployed site already proves works.**
+
+### Why this keeps happening
+
+Sixth time this session that verifying caught a wrong claim before it hardened — and
+this one had *already been committed*. The other five were caught pre-ship. The
+lesson is not "be more careful"; it is that a claim derived from two separate
+observations (route names seen in a browser, and route names believed to exist in a
+repo) needs the join to be tested, not inferred. Route-name resemblance is not
+provenance.
+
 ## [0.14.36] — 2026-12-08
 
 ### Feature — parity architecture (competitor-aligned UI + superior layer behind a switch)

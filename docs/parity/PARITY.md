@@ -167,26 +167,57 @@ content area*.
 
 ---
 
-## 4. Where we already stand
+## 4. Correction — `excellegacyrealtygroup.site` is a DIFFERENT application
 
-Two routes worth reconciling against this inventory. The **deployed instance at
-`excellegacyrealtygroup.site`** already ships routes this repo's `TODO.md` still lists
-as incomplete:
+> **This section previously claimed the deployed instance "already ships routes this
+> repo's `TODO.md` lists as incomplete", and made reconciling them the first task.
+> That claim was WRONG and is corrected here.**
 
-| deployed route | inventory element | this repo's `TODO.md` says |
+Verified 2026-12-08 by searching this repo for each deployed route name:
+
+| deployed route on `excellegacyrealtygroup.site` | files in THIS repo |
+|---|---|
+| `/dashboard/leads`, `/dashboard/deals` | none |
+| `/dashboard/calculators` | none (the only match is this spec's own feature id) |
+| `/dashboard/contracts` | none (the only match is a "Type contracts" comment) |
+| `/dashboard/campaigns` | none (this repo has an `/api/campaigns` route only) |
+| `/dashboard/settings?tab=voice` | none |
+| `/dashboard/settings?tab=integrations` | none |
+| `/dashboard/marketing/text-codes` | none |
+| `/legacyleads` (OmniLead Nexus) | none |
+| `/trust-course`, `/trust-services` | none |
+
+And the route trees do not even overlap in shape:
+
+| | this repo (`coreconsole` / "AiCRM") | `excellegacyrealtygroup.site` ("RealEstateCRM") |
 |---|---|---|
-| `/dashboard/calculators` | L5 | mortgage calculator is a "known broken demo" |
-| `/dashboard/contracts` | L6 | not tracked |
-| `/dashboard/settings?tab=voice` | (superior — voice) | "voice training has no UI" |
-| `/dashboard/settings?tab=integrations` | W5 | not tracked |
-| `/dashboard/campaigns` | M1/M2 | campaign scheduler built v0.14.26 |
-| `/dashboard/deals` | P1–P6 | not tracked |
-| `/dashboard/marketing/text-codes` | M2 (codes) | not tracked |
-| `/legacyleads` (OmniLead Nexus) | C1–C18 | not tracked |
+| dashboard home | `/` (66-line shell over `DashboardShell`, 5 sections / 27 sub-tabs) | `/dashboard/*` |
+| entity routes | `/contacts`, `/(auth)/*`, `/api/*` (54 routes) | `/dashboard/{leads,deals,campaigns,calculators,contracts,settings}` |
+| unique surfaces | HyperNexus, Inngest, MCP, pipelines, funnels | `legacyleads`, voice + integrations tabs, trust pages |
+| framework | Next 15 App Router | Next 15 App Router (confirmed via `next-route-announcer`) |
 
-**This is the first concrete task under the parity programme:** reconcile the two
-inventories. Work that is already done must not be rebuilt, and gaps that `TODO.md`
-believes exist may already be closed.
+**These are two distinct codebases that happen to serve the same industry.** There is
+no shared source, no submodule relationship, and no route overlap to reconcile.
+
+### What this means for the parity programme
+
+The reconciliation task as originally written does not exist. The real question is an
+**owner decision**, and it is more interesting than a reconciliation:
+
+1. **Are both meant to be one product?** If `RealEstateCRM` is the customer-facing
+   deployment and `AiCRM` is the newer engine, the parity programme should target the
+   *deployed* surface — which already has `calculators`, `contracts`, `deals`, voice
+   and integrations that this repo lacks entirely.
+2. **Or are they separate products?** In which case this repo needs those surfaces
+   built as parity elements (L4–L6, W5, plus the voice/omnichannel work), and the
+   deployed site is a reference implementation to learn from rather than merge with.
+3. **Either way, do not rebuild what the deployed site already proves works.** Its
+   route set is a working inventory of a real-estate CRM's daily surfaces, and it is
+   worth reading before designing any parity element in that area.
+
+This question needs the owner. It is the single highest-value thing to resolve before
+more parity elements are built, because the answer changes which codebase the whole
+programme applies to.
 
 ---
 
@@ -249,14 +280,17 @@ order: tenant config → user preference → global mode → default.
 
 ## 6. Sequencing
 
-1. **Reconcile inventories** (§4) — stop rebuilding what exists. Highest value per hour.
-2. **Flag + mode foundation** — the mechanism everything else depends on.
-3. **Shell parity (S1–S8)** — the shell is what makes a product feel familiar; it is
+0. **Resolve the §4 question** — which codebase does this programme apply to?
+   Everything below is sized differently depending on the answer.
+1. **Flag + mode foundation** — the mechanism everything else depends on. (`src/lib/ui/parity.ts`
+   is done and tested; what remains is server-authoritative persistence and the
+   tenant/user resolution chain.)
+2. **Shell parity (S1–S8)** — the shell is what makes a product feel familiar; it is
    the highest-leverage surface.
-4. **Contacts parity (C1–C18)** — the list everything hangs off.
-5. **Pipelines (P1–P6)**, then **Automation (A1–A6)** — the "spine" workflows.
-6. **Reporting (R1–R6)** — the scoreboard.
-7. **White-label (W1–W5)** — last, because it depends on everything above being
+3. **Contacts parity (C1–C18)** — the list everything hangs off.
+4. **Pipelines (P1–P6)**, then **Automation (A1–A6)** — the "spine" workflows.
+5. **Reporting (R1–R6)** — the scoreboard.
+6. **White-label (W1–W5)** — last, because it depends on everything above being
    swappable.
 
 ---
