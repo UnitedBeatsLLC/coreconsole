@@ -8,6 +8,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.31] — 2026-12-08
+
+### Docs — `MEMORY.md` corrected against reality
+
+Audited the required doc set (Section 4). `VISION.md`, `MEMORY.md` and `IDEAS.md`
+looked like stubs by line count — they are not; they are dense and complete. But
+`MEMORY.md` predated this session and carried **two factual errors** that would
+mislead a successor.
+
+**Corrected:**
+
+- `Next.js 16` → **15.5.27**. Wrong major version. Now tells the reader to verify
+  against `node_modules/next/package.json` rather than trusting the line.
+- `Database: PostgreSQL` → **dual-mode**. `src/lib/db/prisma.ts` picks the adapter at
+  runtime from `DATABASE_URL`: `postgresql://` → `PrismaPg`, anything else →
+  `PrismaLibSql` defaulting to `file:./dev.db`. Calling this project "PostgreSQL" is
+  misleading about the out-of-the-box default, which is what the dev and demo paths
+  actually use.
+
+**Verified, not assumed:** the Prisma-v7 claim that `url` is gone from
+`prisma/schema.prisma` is **correct**. I suspected it was wrong because `url` appears
+at line 378 — checked, and that is `PropertyImage.url`, a model field, not the
+datasource property. The datasource block carries only `provider`. Checking kept me
+from shipping a false correction.
+
+**Added**, so the next model inherits it rather than rediscovering it:
+
+- A **Critical Gotchas** section: Prisma's silent `undefined`-filter drop (the live
+  IDOR), "registered ≠ working", lint-signals-are-not-verdicts, and the ~9-minute
+  build that fakes a failure at `code 143`.
+- SQLite path anchoring to project root — load-bearing for the standalone deploy.
+- `requireBrokerageSession()`'s narrowed-type defence, and that there must be exactly
+  one `sessionTenantId()`.
+- Codebase traits for everything added this session: `local-bridge.ts`,
+  `campaign-scheduler.ts`, `session-guard.ts`, `start-standalone.mjs`, and an explicit
+  note that `lib/delivery/{resend,twilio}.ts` are still stubs.
+
+No code changed.
+
 ## [0.14.30] — 2026-12-08
 
 ### Docs — Session 8 handoff for successor models
