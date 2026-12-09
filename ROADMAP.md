@@ -44,7 +44,9 @@ Added after the 2026-12-06 audit found the service down, `npm install` failing,
       `DEPLOY.md`.)
 
 ## Phase 1: Foundation (v0.1.x → v0.3.x) — ✅ COMPLETE
-- [x] Scaffold Next.js 16 app with TypeScript and Tailwind CSS
+- [x] Scaffold Next.js 15 app with TypeScript and Tailwind CSS
+  *(was "Next.js 16" — incorrect; verified at **15.5.27**. Same error existed in
+  `MEMORY.md` and was corrected earlier this session.)*
 - [x] Set up Prisma ORM
 - [x] ESLint 9 + TypeScript strict mode
 - [x] Multi-tenant schema (Agent, Team, Brokerage hierarchy)
@@ -86,7 +88,12 @@ Added after the 2026-12-06 audit found the service down, `npm install` failing,
 - [ ] Funnel & Page Builder with analytics
 - [ ] Single Property Site generator
 - [ ] Automated lead enrichment (background web-scrubbing agent)
-- [ ] Full Lofty feature parity
+- [ ] Full competitor feature parity across the **seven-product set**
+  *(was "Full Lofty feature parity" — **Lofty is not in the owner's competitor set**.
+  The set is Follow Up Boss, kvCORE, GoHighLevel, HubSpot, BoomTown, Wise Agent,
+  LionDesk; canonical in `aicrm/docs/PARITY.md`. The live matrix with per-element
+  status lives there, ~20 rows still `DRAFT-UNVERIFIED` pending competitor account
+  access. Do not rebuild the catalog here.)*
 
 ## Phase 5: Voice AI (v1.1.x+)
 - [ ] LEADG AI voice dialing agent integration

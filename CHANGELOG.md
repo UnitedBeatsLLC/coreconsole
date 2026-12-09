@@ -8,6 +8,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.43] — 2026-12-08
+
+### Fixed the SOURCE of the Lofty error — `VISION.md` + `ROADMAP.md`
+
+My wrong competitor set (v0.14.41) did not come from nowhere. It was baked into this
+repo's own core docs:
+
+- `VISION.md:4` — "matches … platforms like **Lofty** with the elite marketing
+  automation of GoHighLevel"
+- `VISION.md:9` — "**Lofty Parity (Real Estate Core):**"
+- `ROADMAP.md:89` — "Full **Lofty** feature parity"
+- `ROADMAP.md:47` — "Scaffold **Next.js 16** app" (also wrong; it is 15.5.27)
+
+Leaving those in place guarantees a successor re-derives the same wrong set. Fixed at
+the source rather than only at the point of use.
+
+| was | now |
+|---|---|
+| Lofty as primary benchmark | **the seven-product set**: Follow Up Boss, kvCORE, GoHighLevel, HubSpot, BoomTown, Wise Agent, LionDesk |
+| "Lofty Parity (Real Estate Core)" | "Real-Estate Core (vs. Follow Up Boss / kvCORE)" |
+| "Full Lofty feature parity" | "Full competitor feature parity across the seven-product set", pointing at `aicrm/docs/PARITY.md` |
+| "Scaffold Next.js 16 app" | "Scaffold Next.js 15 app", annotated |
+
+GoHighLevel survives the correction — it *is* in the set, as competitor #3. Called out
+explicitly so the fix doesn't over-correct into deleting a valid benchmark.
+
+Both files now also carry a pointer that the parity doctrine is **already implemented
+and tested in `workspace/aicrm/`** (7/7 tests) and that this repo's `src/lib/ui/parity.ts`
+is a superseded third lane.
+
+### Why this fix and not another
+
+The pattern this session has been: I catch a wrong claim, correct it at the point it
+surfaced, and the source keeps producing it. v0.14.41 corrected the spec. This corrects
+what generated the spec.
+
+This is the same lesson as v0.14.42, applied one level up:
+
+> A rule you have to remember is not a control.
+> **Neither is a correction at the point of use.**
+
 ## [0.14.42] — 2026-12-08
 
 ### Session 9 handoff — and a live-lane guardrail call
