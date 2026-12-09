@@ -199,25 +199,55 @@ And the route trees do not even overlap in shape:
 **These are two distinct codebases that happen to serve the same industry.** There is
 no shared source, no submodule relationship, and no route overlap to reconcile.
 
-### What this means for the parity programme
+### RESOLVED — the second codebase has been located (2026-12-08)
 
-The reconciliation task as originally written does not exist. The real question is an
-**owner decision**, and it is more interesting than a reconciliation:
+The owner question posed above is now answered by evidence, not inference. There is a
+**sibling repository in the workspace**, and it is the deployed product.
 
-1. **Are both meant to be one product?** If `RealEstateCRM` is the customer-facing
-   deployment and `AiCRM` is the newer engine, the parity programme should target the
-   *deployed* surface — which already has `calculators`, `contracts`, `deals`, voice
-   and integrations that this repo lacks entirely.
-2. **Or are they separate products?** In which case this repo needs those surfaces
-   built as parity elements (L4–L6, W5, plus the voice/omnichannel work), and the
-   deployed site is a reference implementation to learn from rather than merge with.
-3. **Either way, do not rebuild what the deployed site already proves works.** Its
-   route set is a working inventory of a real-estate CRM's daily surfaces, and it is
-   worth reading before designing any parity element in that area.
+| | `workspace/aicrm/` | `workspace/coreconsole/` (this repo) |
+|---|---|---|
+| **package name** | `real-estate-crm` | `aicrm` |
+| **version** | **0.67.156** | 0.14.37 |
+| **git remote** | `UnitedBeatsLLC/aicrm` | `UnitedBeatsLLC/coreconsole` |
+| **deployed at** | **`excellegacyrealtygroup.site`** | nowhere |
+| **dashboard** | `/dashboard/*` | `/` (shell over `DashboardShell`) |
+| **maturity** | production: white-label sites per domain, billing, MLS scrub cron, voice, client portals | earlier engine: HyperNexus, Inngest, MCP, pipelines/funnels |
 
-This question needs the owner. It is the single highest-value thing to resolve before
-more parity elements are built, because the answer changes which codebase the whole
-programme applies to.
+**Verification:** `aicrm/` contains every deployed route name — `calculators` (9 files),
+`contracts` (9), `legacyleads` (6), `text-codes` (7), `trust-course` (9),
+`tab=voice` (2), `tab=integrations` (2). Its route tree includes
+`/(websites)/[domain]/` + `/blog/[slug]`, `/api/billing/{checkout,webhook}`,
+`/api/cron/mls-scrub`, `/api/chat/voice`, `/api/client-portal` — surfaces this repo
+has no equivalent of.
+
+### The naming trap
+
+The directory called `aicrm` holds `real-estate-crm`. The directory called
+`coreconsole` holds `aicrm`. **Never assume directory name == package name ==
+product.** This trap is what produced the wrong claim corrected above: route names
+seen in a browser were matched against the wrong repository.
+
+### Where the parity programme applies
+
+The mandate is **customer-facing technology** — web interface, web client, mobile app,
+white-labelled branded pages. That is `aicrm` (v0.67.x, deployed, white-label), not
+this repo.
+
+So the parity element inventory in §3 is the correct *specification*, but the
+*implementation target* is `aicrm`. Concretely:
+
+- **Parity layer work belongs in `aicrm`**, alongside the surfaces that already exist
+  there (calculators L5, documents L6, voice, integrations W5, portals).
+- **This repo's gaps are not product gaps.** `TODO.md`'s "calculators is a known
+  broken demo" and "voice training has no UI" describe *this* repo; the deployed
+  product already ships both. Do not treat those as parity debt.
+- **This repo's unique strengths** — HyperNexus kernel integration, Inngest,
+  MCP routes, pipelines/funnels, the local model bridge — are exactly the
+  *superior layer* the parity switch is designed to hide and reveal.
+
+That last point is the synthesis: **`coreconsole` is not the product to parity-align;
+it is the source of the superior layer.** The two-repo split is not a problem to
+merge away — it maps almost exactly onto the two faces of the parity architecture.
 
 ---
 

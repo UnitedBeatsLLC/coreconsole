@@ -8,6 +8,58 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.38] — 2026-12-08
+
+### RESOLVED — the second codebase is `workspace/aicrm/`, and it is the deployed product
+
+Closes the owner question opened in v0.14.37. Found by scanning the parent workspace
+for package names rather than directory names — which is what made the answer
+click: **the two are cross-named.**
+
+| | `workspace/aicrm/` | `workspace/coreconsole/` (this repo) |
+|---|---|---|
+| package name | `real-estate-crm` | `aicrm` |
+| version | **0.67.156** | 0.14.37 |
+| git remote | `UnitedBeatsLLC/aicrm` | `UnitedBeatsLLC/coreconsole` |
+| deployed at | **`excellegacyrealtygroup.site`** | nowhere |
+| dashboard | `/dashboard/*` | `/` (shell over `DashboardShell`) |
+| maturity | production: white-label sites per domain, billing, MLS scrub cron, voice, client portals | earlier engine: HyperNexus, Inngest, MCP, pipelines/funnels |
+
+Verified: `aicrm/` contains every deployed route name — `calculators` (9 files),
+`contracts` (9), `legacyleads` (6), `text-codes` (7), `trust-course` (9),
+`tab=voice` (2), `tab=integrations` (2). Its route tree includes
+`/(websites)/[domain]/` + `/blog/[slug]`, `/api/billing/{checkout,webhook}`,
+`/api/cron/mls-scrub`, `/api/chat/voice`, `/api/client-portal` — surfaces this repo
+has no equivalent of.
+
+### The naming trap (root cause of the v0.14.37 error)
+
+The directory called `aicrm` holds `real-estate-crm`. The directory called
+`coreconsole` holds `aicrm`. **Never assume directory name == package name ==
+product.** This is precisely what produced the wrong claim corrected in v0.14.37:
+route names seen in a browser were matched against the wrong repository.
+
+### Where the parity programme applies
+
+The mandate is **customer-facing technology** — web interface, web client, mobile
+app, white-labelled branded pages. That is `aicrm` (v0.67.x, deployed, white-label).
+
+- **Parity layer work belongs in `aicrm`**, next to the surfaces already there
+  (calculators L5, documents L6, voice, integrations W5, portals).
+- **This repo's gaps are not product gaps.** `TODO.md`'s "calculators is a known
+  broken demo" and "voice training has no UI" describe *this* repo; the deployed
+  product ships both. Do not treat those as parity debt.
+- **This repo's unique strengths** — HyperNexus kernel integration, Inngest, MCP
+  routes, pipelines/funnels, the local model bridge — are exactly the *superior
+  layer* the parity switch exists to hide and reveal.
+
+### The synthesis
+
+**`coreconsole` is not the product to parity-align; it is the source of the superior
+layer.** The two-repo split is not a problem to merge away — it maps almost exactly
+onto the two faces of the parity architecture: `aicrm` is what the competitor sees,
+`coreconsole` is what the switch reveals.
+
 ## [0.14.37] — 2026-12-08
 
 ### Correction — `excellegacyrealtygroup.site` is NOT deployed from this repo
