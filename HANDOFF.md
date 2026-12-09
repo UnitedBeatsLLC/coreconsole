@@ -1,3 +1,122 @@
+
+---
+
+# HANDOFF — 2026-12-08 (Session 9) — v0.14.31 → v0.14.41 + the two-codebase discovery
+
+Supersedes Sessions 7 and 8 below. Read this first.
+
+## The single most important thing to know
+
+**There are two separate real-estate CRM codebases, and they are cross-named.**
+
+| | `workspace/aicrm/` | `workspace/coreconsole/` (this repo) |
+|---|---|---|
+| package name | **`real-estate-crm`** | **`aicrm`** |
+| version | 0.67.161 (moving — live lane) | 0.14.41 |
+| remote | `UnitedBeatsLLC/aicrm` | `UnitedBeatsLLC/coreconsole` |
+| deployed at | **`excellegacyrealtygroup.site`** | nowhere |
+| dashboard | `/dashboard/*` | `/` (66-line shell over `DashboardShell`) |
+| status | production | earlier engine |
+
+The directory called `aicrm` holds `real-estate-crm`. The directory called
+`coreconsole` holds `aicrm`. **Never assume directory name == package name ==
+product.** This trap produced two committed errors this session (see below).
+
+## The parity doctrine — already built, do not rebuild it
+
+The user's ask ("customer-facing UI identical in layout and function to competing
+products, everything better hidden behind a switch") **is already implemented and
+tested in `aicrm`**:
+
+- `src/lib/featureParity.ts` (279 lines) — tier classifier + registry, 31 features,
+  `baseline` / `enhanced` tiers, each enhanced entry names WHY it exceeds baseline
+- `src/lib/ui-mode.ts` — `UI_MODE` env resolver, `parity` / `innovation`
+- `src/components/FeatureModeContext.tsx` — runtime flip without redeploy, deliberately
+  session-scoped, safe fallback that never throws
+- `src/components/FeatureModeToggle.tsx` — the switch UI
+- Wired into `SidebarNav.tsx:347-359` (filters enhanced links in parity mode, collapses
+  empty groups) and `dashboard/layout.tsx` (`FeatureModeProvider`)
+- **7/7 tests pass** (`tests/*parity*.mts`), including the `UI_MODE=innovation` alias
+  bridge pin
+
+**Spec:** `aicrm/docs/PARITY.md` (2026-12-09, owner directive) — seven competitors
+(**Follow Up Boss, kvCORE, GoHighLevel, HubSpot, BoomTown, Wise Agent, LionDesk**),
+element method = meaning · purpose · appearance · description · function · parity
+status · variation notes, matrices for nav shell / Leads / Deals / Campaigns / Inbox /
+Transactions / Marketing studio / Reporting / White-label, `DRAFT-UNVERIFIED` markers
+with an honesty note, live-tenant CDP baseline, companion charter `docs/UI_PARITY.md`.
+
+**Lofty is NOT in the owner's competitor set.** It came from this repo's old
+`VISION.md`. Do not build against Lofty.
+
+### What this repo's `docs/parity/` and `src/lib/ui/parity.ts` are
+
+A **third, narrower parallel implementation** with a **wrong competitor set**. Both are
+marked SUPERSEDED (v0.14.41). Keep for one thing only: the explicit **we-copy /
+we-do-not-copy** boundary — parity matches layout conventions, information
+architecture, terminology and capability, **never** a competitor's logo, icon art,
+typeface pairing or decorative treatment. `aicrm/docs/PARITY.md` does not state this,
+and it should.
+
+`aicrm`'s own doc names the hazard: *"The doctrine shipped twice in parallel lanes…
+Both are kept (the directive's overlap rule), with one source of truth for behavior."*
+It already reconciled two lanes. Do **not** add a third.
+
+## Live-lane guardrail — `aicrm` is HOT, do not push to it casually
+
+Its version advanced 0.67.156 → 0.67.157 → **0.67.161** during this session, with an
+uncommitted `.pi/tasks/*.json` present. Per `workspace/AGENTS.md` (added after two repo
+wipes): *"a staged rename … or any uncommitted operation means another lane is
+mid-flight: hands-off."* Four bumps mid-session = active lane. I deliberately did NOT
+commit the boundary note there for this reason.
+
+## The recurring failure mode — nine catches this session
+
+**A negative claim built from an incomplete search.** Three had already been committed:
+
+1. v0.14.37 — claimed `excellegacyrealtygroup.site` ships from this repo. Wrong; route
+   names from a browser were matched against the wrong repository.
+2. v0.14.40 — claimed 5 shell elements absent from `aicrm`. Wrong; I searched
+   `SidebarNav.tsx` when the shell lives in `dashboard/layout.tsx`.
+3. v0.14.41 — built `parity.ts` and recommended "porting" it to `aicrm`, where
+   `featureParity.ts` already runs in production.
+
+Two rules, both learned by breaking them:
+
+> **Before writing "absent", name the file where it would be.**
+> **Before building something new, name where it would already live.**
+
+Note the third case still happened *after* the first rule was written. The rules need
+to be a check, not a reminder.
+
+## Tools shipped
+
+`tools/cdp-audit/` — raw CDP client (`cdp.mjs`), route discovery, telemetry sweep.
+Attaches to the user's live Edge on `:9222` rather than launching a browser, opens its
+own tab, closes only what it created. Swept 18 routes on the deployed site: **0 console
+errors, 0 uncaught exceptions, 0 failed requests**, 1 HTTP 404 from a mangled Windows
+path (`/Program%20Files/Git/dashboard/settings`).
+
+Two probe corrections documented in `docs/audit/CDP-AUDIT-2026-12-08.md`:
+`rootChildCount` was a false blank-shell alarm (matched an empty wrapper), and
+framework detection used `#__NEXT_DATA__` (Pages Router) on a Next 15 App Router app.
+
+## Blocked on the user
+
+| blocker | unlocks |
+|---|---|
+| **Competitor account access** (FUB, kvCORE, GHL, HubSpot, BoomTown, Wise Agent, LionDesk) | turns `aicrm/docs/PARITY.md`'s ~20 `DRAFT-UNVERIFIED` rows into `DONE` — the real remaining parity work |
+| **Resend + Twilio API keys** | the only P1 left in this repo; campaign scheduler -> real sends |
+| Muse.ai logged in with the project thread open | the dual-agent CDP cross-check (currently the tab is on Muse's login page) |
+| Whether `aicrm` + `coreconsole` converge or stay split | where the parity switch should ultimately live |
+
+## Minor open defect (deliberately not fixed)
+
+`aicrm` emits `MODULE_TYPELESS_PACKAGE_JSON` for `featureParity.ts` — Node reparses it
+as ESM with a performance overhead. The suggested fix (`"type": "module"` in
+`package.json`) is a global change to a live repo with a hot lane, so it needs a
+deliberate decision, not an autopilot edit.
+
 # HANDOFF — 2026-12-08 (Session 8) — v0.14.21 → v0.14.29
 
 > **Successor models start here.** This supersedes Session 7 below it (v0.14.20).

@@ -8,6 +8,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.42] — 2026-12-08
+
+### Session 9 handoff — and a live-lane guardrail call
+
+`HANDOFF.md` extended with the Session 9 entry covering v0.14.31 → v0.14.41 and the
+two-codebase discovery, so a successor gets the whole picture rather than stopping at
+Session 8.
+
+### `aicrm` is a HOT lane — deliberately did not push there
+
+`aicrm`'s version advanced **0.67.156 → 0.67.157 → 0.67.161 during this session**, with
+an uncommitted `.pi/tasks/*.json` present. Four bumps mid-session is exactly
+"checkout advancing between runs = active lane, not stale drift."
+
+`workspace/AGENTS.md` carries the guardrail (added after two repo wipes): *"a staged
+rename … or any uncommitted operation means another lane is mid-flight: hands-off …
+Racing a live operation corrupts their work and the pin chain both."*
+
+There was one small additive change worth making to `aicrm/docs/PARITY.md` — the
+**we-copy / we-do-not-copy** boundary, confirmed absent there. It is left as a
+recommendation in the handoff instead of pushed, because racing a live lane is exactly
+the failure that guardrail exists to prevent. Correct call: the doc change can wait a
+cycle; corrupted concurrent work cannot be undone.
+
+### The failure mode, now with nine catches
+
+Three of them had already been committed (v0.14.37 wrong-repo route provenance,
+v0.14.40 five "absent" shell elements, v0.14.41 a third parallel implementation). Two
+rules now sit in the handoff:
+
+> **Before writing "absent", name the file where it would be.**
+> **Before building something new, name where it would already live.**
+
+Worth noting the third failure happened *after* the first rule was written down. A rule
+you have to remember is not a control. The useful form is a check performed before the
+claim, not a maxim recalled after it.
+
+### Blocked on the user (unchanged, plus one)
+
+| blocker | unlocks |
+|---|---|
+| **Competitor account access** (7 vendors) | the ~20 `DRAFT-UNVERIFIED` rows in `aicrm/docs/PARITY.md` — the real remaining parity work |
+| **Resend + Twilio keys** | only P1 left in this repo |
+| Muse.ai logged in with the project thread | the dual-agent CDP cross-check |
+| converge-or-stay-split decision | where the parity switch should live |
+
 ## [0.14.41] — 2026-12-08
 
 ### ⚠ `docs/parity/PARITY.md` SUPERSEDED by `aicrm/docs/PARITY.md` — and my competitor set was wrong
