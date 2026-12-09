@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.30] — 2026-12-08
+
+### Docs — Session 8 handoff for successor models
+
+Prepended a full handoff to `HANDOFF.md` covering v0.14.21 → v0.14.29, written for a
+model that has none of this context. It records the nine releases, the verification
+baseline, and — more importantly — the four things that were **not** obvious at the
+start of the session and would otherwise have to be rediscovered the hard way:
+
+1. **Prisma silently drops `undefined` filters.** That single behaviour produced the
+   live cross-tenant IDOR on secrets/properties, and it is invisible until it leaks
+   data. The guard pattern that closes it is documented with the reason it narrows by
+   rebuilding the object rather than casting.
+2. **"Registered" does not mean "working."** Both the local model bridge and the
+   campaign scheduler had the shape of finished code — imported, called, returning a
+   result — while doing nothing. Named as a pattern to keep hunting, not just two bugs.
+3. **A lint signal is evidence, not a verdict.** Tooling asked three times this session
+   for the removal of working code. Root-caused: Knip is not a dependency of this
+   project, and the editor's bundled copy does not model Next.js routing, so anything
+   referenced through a Next convention reads as unused. Explicit instruction not to
+   "fix" it with a config the project would not run.
+4. **Build slowness is environmental.** A `code 143` build failure was my own harness
+   timeout, not a regression. Recorded so the next model does not chase it.
+
+Also recorded the Inngest `createFunction(config, handler)` trigger shape, the
+standalone-asset staging that is load-bearing for deploys, and the gate table for
+remaining work (delivery credentials, deploy target, Edge CDP flag, Muse.ai thread).
+
+No code changed.
+
 ## [0.14.29] — 2026-12-08
 
 ### Docs — root cause of the recurring "unused export" signal

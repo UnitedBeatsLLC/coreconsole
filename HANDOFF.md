@@ -1,3 +1,129 @@
+# HANDOFF — 2026-12-08 (Session 8) — v0.14.21 → v0.14.29
+
+> **Successor models start here.** This supersedes Session 7 below it (v0.14.20).
+> Read this first, then the older sections for the tenant-scoping history.
+
+## The one-line summary
+
+Nine releases this session: two real security holes closed, two features that looked
+wired but weren't made real, CI supply-chain hardened, and the roadmap corrected to
+match reality. **Nothing is deployed anywhere** — that is now the single biggest gap.
+
+## What shipped (all pushed, `main` in sync)
+
+| v | commit | what |
+|---|---|---|
+| 0.14.21 | `7f2636e` | **Live cross-tenant IDOR closed** on `/api/secrets/[id]`, `/api/properties/[id]` |
+| 0.14.22 | `1a7f144` | 5 more handlers migrated to `requireBrokerageSession()` |
+| 0.14.23 | `ab431de` | Deduped `sessionTenantId()` — one canonical impl |
+| 0.14.24 | `a84debd` | CI: SHA-pinned actions + `persist-credentials: false` |
+| 0.14.25 | `5171084` | **Local model bridge** (Hermes/OpenClaw) made real |
+| 0.14.26 | `6751725` | **Campaign scheduler** made real |
+| 0.14.27 | `e6fb436` | TODO reconciled with shipped work |
+| 0.14.28 | `0d2300e` | 3 more P2 items closed (already done) |
+| 0.14.29 | `5ba42c4` | Root-caused the recurring false "unused export" signal |
+
+## Things that were NOT obvious at session start — read these
+
+### 1. Prisma silently drops `undefined` filters (this caused a live security hole)
+
+`/api/secrets/[id]` and `/api/properties/[id]` queried
+`where: { id, brokerageId: session.brokerageId }` using the **raw** session, where
+`brokerageId` is `brokerageId?: string`. **Prisma treats `undefined` as "no filter at
+all"**, so if that field were ever absent the query degrades to `where: { id }` — a
+lookup by id alone. One brokerage could read another's stored secrets. Completely
+silent; it looks like a working feature.
+
+Fix pattern (used across all migrated routes): `requireBrokerageSession()` returns a
+`BrokerageSession` whose `brokerageId` is **non-optional**, narrowed by rebuilding the
+object rather than an `as` cast, so the compiler rejects the unsafe shape. Migration
+binds `const { session } = auth` so existing `session.userId` / `session.role` usages
+are untouched. See `src/lib/auth/session-guard.ts`.
+
+### 2. "Registered" does not mean "working" — two features were hollow
+
+Both had the shape of code that existed, was imported, and was called, but whose body
+did nothing:
+
+- **Local model bridge**: the UI offered "Hermes Agent" / "OpenClaw" and the router
+  listed them in `LOCAL_MODELS`, but selecting either returned 400
+  *"must be called directly, not via the router."* Nothing ever talked to them. Now
+  `src/lib/llm/local-bridge.ts` speaks OpenAI-compatible `/v1/chat/completions`.
+  **Deliberate boundary kept:** they are NOT auto-routed (they are agents with their
+  own tools/session state, not interchangeable completion endpoints), but explicit
+  selection now works and returns the same response shape as the cloud path.
+- **Campaign scheduler**: had a cron, was registered, returned `{ processed: N }` —
+  but its fetch step was a stub (`// Prisma call would go here`, returning `[]`) and
+  its dispatched `campaign/execute.step` event **had no handler**. Ran hourly, did
+  nothing. Now real, with an atomic claim (`updateMany` filtered on `status: "queued"`)
+  so overlapping ticks cannot double-send.
+
+### 3. A lint signal is evidence, not a verdict — three times tooling asked me to break working code
+
+- `KernelHealth` / `MemoryEntry` in `src/lib/hypernexus/client.ts` flagged as unused
+  exports. **Both load-bearing**: return type of `hypernexusHealth()` / param type of
+  `hypernexusMemoryAdd()`. Deleting forces `any`.
+- `campaignStepExecutor` flagged repeatedly as unused. It is registered at
+  `src/app/api/inngest/route.ts` lines 6 and 18.
+- An ESLint "stale config" flag described a migration already complete.
+
+**Root cause of the recurring false signal (found v0.14.29):** Knip is **not a
+dependency of this project** — not in `package.json`, not in `node_modules`, no
+`knip.json`. The advisories come from the editor's bundled analysis tooling on default
+config, which does not model Next.js file-based routing. So an Inngest function
+registered by name, an API route handler, or a type in its own module's public
+signature all read as "unused". **Do not add a `knip.json` to "fix" this** — the
+project does not run Knip, so that config would itself be unused. Verify against
+signatures and registration sites, then move on.
+
+### 4. Build slowness is environmental, not a defect
+
+`next build` needs roughly **9 minutes** on this box under load. A run reporting
+`worker exited with code 143` was my own harness timeout sending SIGTERM during
+`Collecting page data` — not a build bug. Re-running with a realistic budget exits 0.
+Do not chase this as a regression.
+
+### 5. Inngest API shape in this version
+
+`createFunction(config, handler)` — the trigger goes **inside** the config
+(`triggers: [{ event: "..." }]` / `triggers: [{ cron: "..." }]`), not as a third
+argument. `tsc` caught this before it shipped.
+
+## Verification baseline (as of v0.14.29)
+
+- `tsc --noEmit` → clean
+- `npx eslint src prisma` → **exit 0, zero output**
+- `npx vitest run` → **81 tests, 11 files, all pass**
+- `next build` → exit 0, **54/54 pages**
+- `main` in sync with `origin/main` (0/0 divergence)
+
+Test count grew 59 → 81 this session (22 new for `local-bridge`, split across three
+suites to match the repo's small-suite convention, shared stubs in
+`local-bridge.testkit.ts`).
+
+## Open work — everything remaining is genuinely gated
+
+| work | needs | notes |
+|---|---|---|
+| **SMS/Email delivery** | **Resend + Twilio API keys** | The ONLY real P1. `src/lib/delivery/{resend,twilio}.ts` are stubs. This is the last mile between the scheduler and working outreach. |
+| **Deploy** | a target | Nothing is deployed anywhere. Standalone artifact builds; `npm start` runs `scripts/start-standalone.mjs` which stages `.next/static` + `public/` (load-bearing — raw `server.js` serves an unstyled skeleton while logging as healthy). |
+| **CDP dual-agent audit** | Edge with `--remote-debugging-port=9222` | User's browser must be relaunched with the flag. Do NOT kill their tabs. |
+| **Muse.ai coordination** | which thread is this project's | Needed before posting anything. |
+
+Lower priority: browser CRUD across the 27 dashboard sub-tabs (QA covered navigation
+and lazy-load, not create/edit/delete), and the longer-horizon dashboard consolidation
+(`knip` suggested 33 components need per-component mount-or-archive decisions).
+
+## Things to keep doing
+
+- **Comment the *why*, not the what.** This repo's convention is deep rationale
+  comments covering structural side effects and alternatives rejected. Match it.
+- **Every version bump: `VERSION.md` is the source of truth**, mirrored to `VERSION`
+  and `package.json`, named explicitly in the commit subject.
+- **80-column lines** are enforced. Long prose lines in markdown are fine; code lines
+  are not.
+- **Verify before deleting.** See section 3 above.
+
 # HANDOFF — 2026-12-08 (Session 7) — v0.14.20
 
 > **Successor models start here.** This supersedes the Session 6 handoff below it,
