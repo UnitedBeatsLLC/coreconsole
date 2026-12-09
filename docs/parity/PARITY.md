@@ -1,4 +1,38 @@
 # Parity Architecture — Competitor-Aligned UI with a Superior Layer Behind a Switch
+> # ⚠ SUPERSEDED — read `aicrm/docs/PARITY.md` instead
+>
+> **Corrected 2026-12-08.** This document is a parallel, **narrower** draft of a spec
+> that already exists in far more complete form in the sibling repo:
+>
+> | | this doc | `aicrm/docs/PARITY.md` |
+> |---|---|---|
+> | competitors | 4 (Lofty, GHL, kvCORE, Follow Up Boss) | **7** — FUB, kvCORE, GHL, HubSpot, BoomTown, Wise Agent, LionDesk |
+> | Lofty | treated as primary | **not in the owner's set at all** |
+> | matrices | shell, contacts, pipelines, automation, marketing, sales ops, reporting, white-label | nav shell, Leads, Deals, Campaigns, Inbox, Transactions, Marketing studio, Reporting, White-label |
+> | verification | asserted from product knowledge | **`DRAFT-UNVERIFIED` markers + honesty note**, rows must be verified against live accounts |
+> | live baseline | none | captured from a deployed tenant via CDP |
+> | companion | none | `aicrm/docs/UI_PARITY.md` (the mechanism charter) |
+>
+> **The competitor set here is wrong.** It was derived from `coreconsole`'s old
+> `VISION.md`, which names Lofty. The owner's current directive
+> (`aicrm/docs/PARITY.md`, dated 2026-12-09) names seven competitors and **excludes
+> Lofty**. Stale input produced a stale spec.
+>
+> **Also see `src/lib/ui/parity.ts`** in this repo — it is a **third** parallel
+> implementation of the mode switch. `aicrm` already runs one in production
+> (`src/lib/featureParity.ts` + `src/lib/ui-mode.ts`, 31 features, wired to
+> `SidebarNav.tsx` and `FeatureModeToggle`), and `aicrm/docs/PARITY.md` explicitly
+> documents that duplication as a known hazard: *"The doctrine shipped twice in
+> parallel lanes… Both are kept (the directive's overlap rule), with one source of
+> truth for behavior."*
+>
+> Do **not** merge these without reading both. The intent of the overlap rule is to
+> avoid losing a lane's work — not to accumulate lanes.
+>
+> What this doc still has that `aicrm`'s does not: the explicit **we-copy /
+> we-do-not-copy** line (structure and capability, never a competitor's logo, icon
+> art, typeface pairing or decorative treatment). That is worth carrying across.
+
 
 **Status:** approved direction, foundation specified
 **Surfaces covered:** web dashboard first (per decision), then white-label branded pages, then mobile/wrapper shell

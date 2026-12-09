@@ -8,6 +8,64 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.41] — 2026-12-08
+
+### ⚠ `docs/parity/PARITY.md` SUPERSEDED by `aicrm/docs/PARITY.md` — and my competitor set was wrong
+
+Reading `aicrm/docs/PARITY.md` before writing anything there showed this session has
+been building a **third, narrower** parallel of a spec that already exists in far more
+complete form in the sibling repo.
+
+| | `coreconsole/docs/parity/PARITY.md` | `aicrm/docs/PARITY.md` |
+|---|---|---|
+| competitors | 4 — Lofty, GHL, kvCORE, Follow Up Boss | **7** — FUB, kvCORE, GHL, HubSpot, BoomTown, Wise Agent, LionDesk |
+| Lofty | treated as primary | **not in the owner's set** |
+| verification | asserted from product knowledge | **`DRAFT-UNVERIFIED` markers + honesty note** |
+| live baseline | none | captured from a deployed tenant via CDP |
+| companion | none | `docs/UI_PARITY.md` (mechanism charter) |
+
+**The competitor set in this repo is wrong.** It was derived from `coreconsole`'s old
+`VISION.md`, which names Lofty. The owner's current directive (`aicrm/docs/PARITY.md`,
+2026-12-09) names seven competitors and **excludes Lofty**. Stale input, stale spec.
+
+`aicrm`'s version also already covers the element inventory method using exactly the
+owner's words — meaning · purpose · appearance · description · function · parity
+status · variation notes — with matrices for nav shell, Leads, Deals, Campaigns,
+Inbox, Transactions, Marketing studio, Reporting and White-label.
+
+### `src/lib/ui/parity.ts` is a third parallel implementation
+
+`aicrm` already runs the mode switch in production: `src/lib/featureParity.ts` +
+`src/lib/ui-mode.ts`, 31 features, wired to `SidebarNav.tsx` and `FeatureModeToggle`,
+with `FeatureModeProvider` in `dashboard/layout.tsx`. Verified live, not just
+registered.
+
+`aicrm/docs/PARITY.md` documents this exact hazard: *"The doctrine shipped twice in
+parallel lanes… Both are kept (the directive's overlap rule), with one source of truth
+for behavior."* It already reconciled those two lanes (canonical `UI_FEATURE_MODE`,
+alias `UI_MODE`). This session would have added a third.
+
+The intent of the overlap rule is to avoid losing a lane's work — **not** to accumulate
+lanes.
+
+### What this repo's draft still has that `aicrm`'s lacks
+
+The explicit **we-copy / we-do-not-copy** line: parity matches layout conventions,
+information architecture, terminology and capability — never a competitor's logo, icon
+art, typeface pairing or decorative treatment. Worth carrying across to `aicrm`.
+
+### The recurring lesson, now with a sharper rule
+
+Eighth verification catch this session, fourth that had already been committed. The
+rule from v0.14.40 — *before writing "absent", name the file where it would be* — needs
+a companion for this failure mode, which is the inverse:
+
+> **Before building something new, name where it would already live.**
+
+I searched `coreconsole` for a parity system and found none, then built one. The search
+was complete — for the wrong repository. A thorough negative search is not the same as
+a complete one.
+
 ## [0.14.40] — 2026-12-08
 
 ### Correction — the `aicrm` shell is at parity; five gap-map claims were wrong
