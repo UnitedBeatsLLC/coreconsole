@@ -8,6 +8,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.25] — 2026-12-08
+
+### Feature — local model bridge: Hermes Agent / OpenClaw actually work now
+
+The dashboard let a user pick "Hermes Agent" or "OpenClaw" as a provider
+(`src/components/ModelManager.tsx`), and the router listed them in `LOCAL_MODELS` —
+but **nothing ever talked to them**. Selecting either returned 400 "must be called
+directly, not via the router", so the feature was UI-only: it looked configured and
+did nothing. This closes the "UI present, backend missing" gap.
+
+**New: `src/lib/llm/local-bridge.ts`.** An HTTP adapter speaking OpenAI-compatible
+`POST /v1/chat/completions`, the lowest-friction contract both orchestrators accept.
+Everything is env-overridable (`HERMES_AGENT_URL`, `OPENCLAW_URL`, plus `_PATH`
+overrides) so nothing is hardwired to a developer's machine. Defaults target a
+same-host install.
+
+**Design decision kept, made explicit:** local orchestrators are still *not*
+auto-routed. They are agents carrying their own tools, memory and session state, not
+interchangeable completion endpoints — folding them into the router's cost-based
+chooser would be wrong even if it were easy. But naming one by hand is an
+*instruction*, not a routing guess, so explicit selection now dispatches through the
+bridge and answers in the **same response shape** as the cloud path, so a caller
+cannot tell the two apart.
+
+**Failure modes are deliberately kept distinct.** An unreachable host, a non-2xx, and
+a 200 carrying no completion text are three different operational problems, so all
+three raise `LocalBridgeError` rather than collapsing into an empty success. The
+silent-empty option is the dangerous one: an agent that believed Hermes answered would
+act on nothing. Local runs have no per-token price and no vault key, so those fields
+hold honest placeholders (`'N/A (local)'`) rather than invented numbers.
+
+**Also added:** `probeLocalProvider()` so the settings UI can show a real
+connected/not-connected state instead of trusting a saved URL. It confirms
+reachability only — a green result means "answering", not "fully working".
+
+### Tests — 22 new (81 total, up from 59)
+Split across three suites to match the repo's small-suite convention:
+`local-bridge.test.ts` (request/response shaping), `local-bridge.errors.test.ts`
+(the failure modes above), `local-bridge.probe.test.ts` (probe + guards), with shared
+stubs in `local-bridge.testkit.ts` so the hand-rolled `Response` cast exists once.
+
+`tsc` clean, `eslint` clean, **all 81 tests pass**, `next build` exits 0 (54/54).
+
 ## [0.14.24] — 2026-12-08
 
 ### Security — CI supply-chain hardening (`.github/workflows/ci.yml`)
