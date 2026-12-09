@@ -64,9 +64,22 @@
       `hypernexusHealth()` and the target of its `isKernelHealth` type guard;
       `MemoryEntry` is the parameter type of `hypernexusMemoryAdd()`. Both must be
       exported so callers can name them — removing them forces `any` or inline types,
-      a regression. The flag is a false positive: the tool tracks cross-module
-      imports, while these live in their own module's public surface. If a cleanup
-      pass ever touches this file, verify against the signatures first.
+      a regression. If a cleanup pass ever touches this file, verify against the
+      signatures first.
+
+      **Why this signal keeps recurring (root cause, found 2026-12-08):** Knip is not
+      a dependency of this project at all — not in `dependencies`, not in
+      `devDependencies`, not in `node_modules`, and there is no `knip.json` or `knip`
+      key in `package.json`. The `knip:export` advisories come from the editor's
+      bundled analysis tooling running with **default** config, which does not model
+      Next.js file-based routing. Anything exported from a module and referenced only
+      through a Next convention (an Inngest function registered in `route.ts`, an API
+      route handler) reads as "unused" to it. `campaignStepExecutor` is correctly
+      registered at `src/app/api/inngest/route.ts` and has been flagged repeatedly.
+
+      Do **not** add a `knip.json` to "fix" this — the project does not run Knip, so
+      that would be unused config. The correct response to this signal is to verify
+      against the signatures and the registration site, then move on.
 
 - [x] **Build validation is ON** — this item was stale. `next.config.ts` has those
       lines **commented out**, so `next build` does type-check and lint (every build in

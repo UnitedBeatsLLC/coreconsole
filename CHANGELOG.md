@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.29] — 2026-12-08
+
+### Docs — root cause of the recurring "unused export" signal
+
+Those `knip:export` advisories have now fired several times this session, each time
+pointing at code that is demonstrably in use. Traced it to the bottom this time
+instead of just re-verifying.
+
+**Knip is not a dependency of this project at all** — not in `dependencies`, not in
+`devDependencies`, not present in `node_modules`, and there is no `knip.json` or
+`knip` key in `package.json`. The advisories come from the editor's bundled analysis
+tooling running on **default** config, which does not model Next.js file-based
+routing. So anything exported from a module and referenced only through a Next
+convention reads as "unused":
+
+- an Inngest function registered by name in `src/app/api/inngest/route.ts`
+- an API route handler discovered by the filesystem
+- a type that appears in its own module's public signature
+
+`campaignStepExecutor` is correctly registered and has been flagged repeatedly for
+exactly this reason.
+
+**The tempting fix is wrong.** Adding a `knip.json` would look like addressing the
+lint, but the project does not run Knip, so that config would itself be unused. The
+right response is to verify against the signatures and the registration site, then
+move on. Documented in `TODO.md` next to the exports themselves so the next pass does
+not "tidy" working code.
+
+No code changed. This is the difference between a signal and a verdict.
+
 ## [0.14.28] — 2026-12-08
 
 ### Docs — three more "open" items were already done
