@@ -35,18 +35,38 @@
       segments, and a safety-gated CRUD cycle (create→read→update→persist→delete→gone)
       ran against contacts/tasks/campaigns with zero test records left behind. Evidence
       in `QA.md`.
-- [ ] **Consolidate the remaining per-route session plumbing.** `src/lib/auth/tenant.ts`
-      now covers tenant resolution, but ~35 route files still hand-roll
-      `getSession()` + brokerage lookups. One `requireSession()` helper would remove a
-      whole class of half-guarded handlers (see the pi-lens note that some routes use
-      `getSession` without a uniform guard pattern).
-- [ ] **Campaign scheduler** — `src/lib/inngest/functions/campaign-scheduler.ts` exists
-      but the delivery providers are stubs. Needs a real send path before it is useful.
+- [x] **Consolidate the remaining per-route session plumbing.** Done in
+      v0.14.21–0.14.22. Migrated every route that filters on `brokerageId` to
+      `requireBrokerageSession()`, whose narrowed type makes the undefined-filter
+      hazard unrepresentable. This turned up a **live cross-tenant IDOR** on
+      `/api/secrets/[id]` and `/api/properties/[id]` (see CHANGELOG). The two routes
+      still using the raw session (`/api/campaigns`, `/api/contacts`) scope through
+      `sessionTenantId()` and do not filter on `brokerageId`, so that hazard does not
+      apply to them.
+- [x] **Campaign scheduler** — done in v0.14.26. The fetch step was a stub returning
+      `[]` and its dispatched event had **no handler**; both are now real. Atomic
+      claim prevents double-sends, status is written honestly. Still needs real
+      delivery providers before it can actually send (next item).
 - [ ] **SMS/Email delivery providers** — `src/lib/delivery/{resend,twilio}.ts` are
       placeholders. `resend`, `twilio` are already dependencies; wire the real clients.
-- [ ] **Local model bridge** — HTTP adapter for Hermes Agent / OpenClaw (UI present).
+      **This is now the only gap between the scheduler and real sends.** Blocked on
+      credentials (API keys).
+- [x] **Local model bridge** — done in v0.14.25. `src/lib/llm/local-bridge.ts`, an
+      OpenAI-compatible HTTP adapter for Hermes Agent / OpenClaw, with a liveness
+      probe. Explicit selection now works; auto-routing deliberately still avoids
+      them (they are agents, not interchangeable completion endpoints).
 
 ## 🟡 P2 — Quality & Polish
+
+- [ ] **Do NOT delete `KernelHealth` / `MemoryEntry` in `src/lib/hypernexus/client.ts`**
+      despite tooling flagging them as unused exports. Investigated 2026-12-08 and
+      they are **load-bearing**: `KernelHealth` is the return type of
+      `hypernexusHealth()` and the target of its `isKernelHealth` type guard;
+      `MemoryEntry` is the parameter type of `hypernexusMemoryAdd()`. Both must be
+      exported so callers can name them — removing them forces `any` or inline types,
+      a regression. The flag is a false positive: the tool tracks cross-module
+      imports, while these live in their own module's public surface. If a cleanup
+      pass ever touches this file, verify against the signatures first.
 
 - [x] **Build validation is ON** — this item was stale. `next.config.ts` has those
       lines **commented out**, so `next build` does type-check and lint (every build in

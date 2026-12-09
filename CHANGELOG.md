@@ -8,6 +8,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.27] — 2026-12-08
+
+### Docs — roadmap reconciled with reality, and a false positive recorded
+
+Updated `TODO.md` to match what actually shipped this session rather than leaving
+three items listed as open that were closed days ago:
+
+- **Session-plumbing consolidation** — closed in v0.14.21–0.14.22. Every route that
+  filters on `brokerageId` now goes through `requireBrokerageSession()`.
+- **Campaign scheduler** — closed in v0.14.26 (its fetch step was a stub and its
+  dispatched event had no handler).
+- **Local model bridge** — closed in v0.14.25.
+
+**SMS/Email delivery remains the one open P1**, and it is now clearly the only thing
+between the scheduler and real sends — previously that dependency was spread across
+two vague bullets.
+
+### Recorded: a "delete this dead code" trap
+
+A tool flagged `KernelHealth` and `MemoryEntry` in `src/lib/hypernexus/client.ts` as
+unused exports. Investigated rather than acted on it, and they are **load-bearing**:
+`KernelHealth` is the return type of `hypernexusHealth()` and the target of its
+`isKernelHealth` type guard; `MemoryEntry` is the parameter type of
+`hypernexusMemoryAdd()`. Both must stay exported so callers can name them — removing
+them forces `any` or inline types, a regression.
+
+The flag is a false positive: it tracks *cross-module* imports, while these types sit
+in their own module's public surface. Wrote it into `TODO.md` explicitly so a future
+cleanup pass does not "tidy" working code. Verifying before deleting is the whole
+lesson; a lint signal is evidence, not a verdict.
+
+No code changed in this release. `tsc` clean.
+
 ## [0.14.26] — 2026-12-08
 
 ### Feature — the campaign scheduler actually schedules
