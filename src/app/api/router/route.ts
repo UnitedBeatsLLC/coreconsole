@@ -4,6 +4,10 @@ import { decrypt } from '@/lib/encryption';
 import { createProviderClient, SYSTEM_PROMPTS, CompletionResponse } from '@/lib/llm/providers';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { requireSession } from '@/lib/auth/session-guard';
+import {
+  createLocalProviderClient,
+  LocalProvider,
+} from '@/lib/llm/local-bridge';
 
 // Tier 1: Fast/Cheap models for basic tasks
 const TIER_1_MODELS = [
@@ -39,6 +43,73 @@ interface RouterRequest {
   /** If false, only return the routing decision without calling the LLM */
   execute?: boolean;
   systemPrompt?: string;
+}
+
+/**
+ * Run a request against a local orchestrator and answer in the SAME shape the
+ * cloud path returns, so a caller cannot tell the two apart.
+ *
+ * Local runs have no per-token price and no vault API key, so those fields hold
+ * honest placeholders rather than invented numbers.
+ *
+ * Dispatch happens ONLY on explicit request. The auto-routing below never
+ * selects a local model: these are agents carrying their own tools and session
+ * state, not interchangeable completion endpoints. But naming one by hand is
+ * an instruction rather than a routing guess, so it has to work — previously
+ * it returned 400 and the feature looked configured while doing nothing.
+ */
+async function executeLocalOrchestrator(
+  provider: LocalProvider,
+  body: RouterRequest,
+  requiredTier: number
+): Promise<NextResponse> {
+  const baseResult = {
+    task: body.task,
+    assignedTier: requiredTier,
+    selectedModel: LOCAL_MODELS.find((m) => m.provider === provider)?.model,
+    provider,
+    estimatedCost: 'N/A (local)',
+    routingReasoning: `User explicitly requested ${provider}`,
+    fallbackAvailable: false,
+  };
+
+  if (body.execute === false) {
+    return NextResponse.json({
+      ...baseResult,
+      status: 'routed_successfully',
+      executed: false,
+    });
+  }
+
+  try {
+    const client = createLocalProviderClient(provider);
+    const completion = await client.complete({
+      system: body.systemPrompt ?? SYSTEM_PROMPTS.crm,
+      prompt: body.task,
+    });
+
+    return NextResponse.json({
+      ...baseResult,
+      status: 'executed_successfully',
+      executed: true,
+      response: completion.text,
+      usage: completion.usage,
+      latencyMs: completion.latencyMs,
+    });
+  } catch (err) {
+    // An orchestrator that is not running is a distinct failure from a provider
+    // error. Say so, and name the endpoint, so the operator knows what to run.
+    const message = err instanceof Error ? err.message : 'Local call failed';
+    return NextResponse.json(
+      {
+        ...baseResult,
+        status: 'execution_failed',
+        executed: true,
+        error: message,
+      },
+      { status: 502 }
+    );
+  }
 }
 
 function evaluateTaskComplexity(task: string): number {
@@ -144,11 +215,10 @@ export async function POST(request: NextRequest) {
       }
 
       if (LOCAL_MODELS.includes(matching)) {
-        return NextResponse.json(
-          {
-            error: `Local orchestrator "${matching.provider}" must be called directly, not via the router.`,
-          },
-          { status: 400 }
+        return executeLocalOrchestrator(
+          matching.provider as LocalProvider,
+          body,
+          requiredTier
         );
       }
 
