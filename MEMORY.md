@@ -30,6 +30,16 @@
 
 ## Critical Gotchas (learned the hard way — read before touching queries)
 
+*   **`prisma/schema.prisma` IS copied into `.next/standalone` on this Next 15.5.27 +
+    Prisma 7 pair.** An earlier comment in `src/lib/db/prisma.ts` claimed it never is,
+    and that false claim is why the empty-database bug came back: `projectRoot()`
+    walks up from cwd, cwd is `.next/standalone` when running `node server.js`, and the
+    marker was sitting right there — so it returned the deploy tree and
+    `file:./dev.db` resolved to a 0-byte trap file while the real 430 KB DB sat unused
+    at the repo root. `isBuildArtifact()` (path contains `/.next/`) now skips build
+    trees during the walk. Never trust a "this file is never copied" claim without
+    looking at the actual standalone output. Health reports `schema: "missing"` on this
+    class — treat that as a hard stop, not noise.
 *   **Prisma silently drops `undefined` filters.** `where: { id, x: undefined }`
     degrades to `where: { id }`. If `x` was your tenant scope, that is a cross-tenant
     read and it fails completely silently. This produced a live IDOR on

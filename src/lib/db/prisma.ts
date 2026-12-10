@@ -14,7 +14,28 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
  */
 
 /**
+ * Is this directory a Next build artifact rather than the real project root?
+ *
+ * WHY THIS CHECK EXISTS (2026-12-10): `next build` with this Next/Prisma pair
+ * DOES copy `prisma/` into `.next/standalone/`. An earlier comment here claimed
+ * it never does, and that false claim is exactly why the walk-up started
+ * matching on its first iteration again: cwd is `.next/standalone`, the marker
+ * `prisma/schema.prisma` is sitting right there, and `projectRoot()` returned
+ * the deploy tree. `file:./dev.db` then resolved to `.next/standalone/dev.db`,
+ * which SQLite helpfully created empty (0 bytes) while the real 430 KB database
+ * sat at the repo root. `/api/health` reported `schema: "missing"` and every
+ * login 500'd.
+ *
+ * Build output is never the project root, no matter what markers it contains.
+ */
+function isBuildArtifact(dir: string): boolean {
+  const normalized = dir.replace(/\\/g, '/');
+  return normalized.includes('/.next/');
+}
+
+/**
  * Anchor for relative `file:` SQLite paths.
+
  *
  * WHY THIS IS NOT JUST `process.cwd()`: libsql resolves a bare `file:./dev.db` against
  * the current working directory, and the working directory is NOT stable across ways of
@@ -51,9 +72,15 @@ function projectRoot(): string {
     // The schema probe in `/api/health` caught it (`schema: "missing"`), which is the
     // entire reason that check now verifies a table and not merely `SELECT 1`.
     //
-    // `prisma/schema.prisma` is never copied into the standalone output, so it can
-    // only ever match at the real project root.
-    if (existsSync(join(dir, 'prisma', 'schema.prisma'))) {
+    // `prisma/schema.prisma` IS copied into `.next/standalone` as of this Next +
+    // Prisma pair (verified 2026-12-10), so it can match in the deploy tree.
+    // `isBuildArtifact` is what keeps that from becoming the project root.
+    // AND `prisma/schema.prisma` itself is no longer safe alone either (see
+    // `isBuildArtifact` above): this Next version copies it into the standalone
+    // tree, so a walk-up from cwd `.next/standalone` matched the deploy copy and
+    // resolved `file:./dev.db` to an empty file there. Skip build artifacts while
+    // walking so the marker can only ever match at the real project root.
+    if (!isBuildArtifact(dir) && existsSync(join(dir, 'prisma', 'schema.prisma'))) {
       return dir
     }
     const parent = dirname(dir)

@@ -1,6 +1,99 @@
 
 ---
 
+# HANDOFF — 2026-12-10 (Session 10) — v0.14.46 — campaign execution logs + the prisma-is-copied root bug
+
+Supersedes Session 9 below. Read this first.
+
+## P0 that recurred: empty SQLite under `.next/standalone`
+
+**Symptom:** `/aicrm/api/health` returned `status:"degraded"`, `database:"ok"`,
+`schema:"missing"`. Login `demo@aicrm.com` 500'd.
+
+**Root cause (verified):** `next build` on this Next 15.5.27 + Prisma 7 pair **does
+copy `prisma/` into `.next/standalone/`**. `projectRoot()` in `src/lib/db/prisma.ts`
+walks up from cwd looking for `prisma/schema.prisma`. When the process is started as
+`node server.js` from `.next/standalone`, that marker is on the first iteration, so
+the function returned the deploy tree and `file:./dev.db` resolved to
+`.next/standalone/dev.db` — a 0-byte file SQLite created on the spot. The real
+430 KB DB at the repo root sat unused.
+
+A prior comment in that function claimed `prisma/schema.prisma` is never copied into
+standalone. **That claim was false and is exactly why this class came back** after a
+previous `VERSION.md`-as-marker incident of the same shape.
+
+**Fix (v0.14.46):** `isBuildArtifact(dir)` (normalized path contains `/.next/`) is
+now checked before accepting the marker. Build output is never the project root, no
+matter what markers it contains. After the fix: health `schema:"ok"`,
+`status:"ok"` (v0.14.46), login 200, full authenticated API smoke green.
+
+**Rule for the next agent:** if `/api/health` says `schema:"missing"`, look for a
+second `dev.db` under `.next/standalone/` first. Do not "fix" the schema. And never
+reintroduce a walk-up marker that `next build` copies (`VERSION.md` was one;
+`prisma/schema.prisma` is now another).
+
+## What shipped this session (v0.14.46)
+
+Campaign **execution logs** — the "why did nothing happen?" surface. Previously
+nothing ever created `CampaignExecutionLog` rows; the hourly scheduler only drained
+them. `CampaignAgent.startCampaign` literally logged `Simulating enqueue...`.
+
+| Piece | Where |
+|---|---|
+| Diagnosis | `src/lib/campaigns/execution-diagnosis.ts` + 10 unit tests |
+| GET log + summary + reasons | `src/app/api/campaigns/[id]/executions/route.ts` |
+| POST enroll (idempotent on lead+step) | `src/app/api/campaigns/[id]/enroll/route.ts` |
+| Tenant-scoped lead picker | `src/app/api/leads/route.ts` |
+| UI rewrite to the real schema contract | `src/components/CampaignManager.tsx` |
+| Scheduler uses real `sendMessage` | `src/lib/inngest/functions/campaign-scheduler.ts` |
+| `startCampaign` really enqueues | `src/lib/agents/campaigns.ts` |
+
+**UI/API contract bugs fixed in the rewrite:** the old UI matched lowercase
+`active`/`paused` while the scheduler and Prisma use `DRAFT`/`ACTIVE`/`PAUSED`; step
+fields were `name/order/channel/subject/body` but the schema returns
+`type/content/orderIndex/delayHours`; `type`/`channel` selects were silent no-ops.
+
+**Verified end-to-end (demo login):** create campaign with 2 steps → enroll Jessica
+Williams → 2 rows `queued` → activate → GET executions returns
+`summary: {total:2, queued:2, enrolledLeads:1}` and reasons
+`WAITING_SCHEDULER` + `DELIVERY_MOCK` (no RESEND/Twilio keys). 57-route authenticated
+crawl: **zero 5xx**. vitest **113/113**. `tsc --noEmit` clean.
+
+## Standing traps restated (from Session 9, still true)
+
+- Two codebases, cross-named: `workspace/aicrm/` = `real-estate-crm` (HOT, do not
+  touch); `workspace/coreconsole/` = package `aicrm` (this repo).
+- Probe under `basePath: '/aicrm'` only. Bare `/` 404s are expected; read the 404
+  body's asset paths before calling it a defect.
+- Never close user tabs / reset Edge profile. Fetch CDP `/json/list` raw.
+- Prisma: never `where: {x: undefined}`; use `requireBrokerageSession()` /
+  `sessionTenantId()`.
+- Version strings only from `VERSION.md` (must match `package.json` + `CHANGELOG.md`).
+- Archive, don't delete. Kill only own project PIDs (`start-standalone` / `npm start`
+  tree). Builds BelowNormal. Non-destructive `[QA-AUDIT-TEST]` payloads only.
+- `next build` hangs 15–30 min if the standalone server holds `.next/`. Kill the
+  standalone tree first; then the build finishes in ~20s.
+- PowerShell 5.1: no `&&`; quote paths; `& $env:MIMO_PYTHON`, `& $env:MIMO_RIPGREP_PATH`.
+- "Registered ≠ working". Negative claims need positive evidence.
+
+## Remaining blockers (unchanged)
+
+- Resend / Twilio keys — delivery stays in console-mock mode until set (diagnosis
+  surfaces this as `DELIVERY_MOCK`).
+- Prototype SPA disposition (owner decision).
+- Muse.ai thread identity confirmation for dual-agent QA posts.
+- No deploy target (local-only; standalone artifact builds and serves).
+- ~20 DRAFT-UNVERIFIED parity rows need competitor accounts.
+
+## Git state at handoff
+
+- v0.14.46 ready to commit: execution-log surface + prisma root fix + docs + version bump.
+- Cron `319d3179` re-runs the MASTER DIRECTIVE every 30 minutes. On tick: resume from
+  verification/close-out if something is unfinished; do **not** re-do T2 gap extraction
+  or re-implement the execution-log surface.
+
+---
+
 # HANDOFF — 2026-12-08 (Session 9) — v0.14.31 → v0.14.41 + the two-codebase discovery
 
 Supersedes Sessions 7 and 8 below. Read this first.

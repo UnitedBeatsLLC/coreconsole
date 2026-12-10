@@ -8,6 +8,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.46] — 2026-12-10
+
+### Campaign execution logs (GHL parity gap A4) — "why did nothing happen?"
+
+The scheduler (v0.14.26) wrote honest per-step outcomes into `CampaignExecutionLog`,
+but nothing could read them and — worse — **nothing ever created them**.
+`CampaignAgent.startCampaign` only logged `Simulating enqueue...`, so campaigns
+looked active while the queue stayed empty. That is the exact failure mode the
+GoHighLevel execution-log surface exists to explain.
+
+**What shipped**
+
+- `GET /api/campaigns/[id]/executions` — log rows (lead + step + status + error +
+  timestamps) plus a structured diagnosis: `CAMPAIGN_NOT_ACTIVE`, `NO_STEPS`,
+  `NO_ENROLLMENTS`, `WAITING_SCHEDULER`, `RECENT_FAILURES`, `DELIVERY_MOCK`,
+  `ALL_CLEAR`. Each reason names cause and remedy.
+- `POST /api/campaigns/[id]/enroll` — creates queued `CampaignExecutionLog` rows
+  (one per step) for a lead. Idempotent on (lead, step).
+- `GET /api/leads` — tenant-scoped lead picker so enrollment is not a UUID paste.
+- `CampaignManager` Activity panel: diagnosis banner, summary chips, execution
+  table, enroll control.
+- `CampaignAgent.startCampaign` now really enqueues instead of pretending to.
+
+**Honesty fixes found on the way (registered ≠ working)**
+
+- `CampaignManager` spoke a different contract than Prisma: it asked for
+  `name/order/channel/subject/body` and sent lowercase `active`/`paused`, so
+  steps rendered blank and **Activate wrote a status the scheduler never
+  matched** (`campaign.status === "ACTIVE"`). UI now uses the schema.
+- The form's `type`/`channel` selects were silent no-ops (fields do not exist on
+  `Campaign`). Replaced with a real optional first step (`EMAIL`/`SMS`/`TASK`).
+- Scheduler used `lib/delivery/{resend,twilio}.ts` mocks that always returned
+  success with no credentials. Switched to `lib/delivery.ts` (`sendMessage`) and
+  it now records provider failures in the log instead of marking them completed.
+
+**Verification:** `tsc --noEmit` clean; `eslint` clean on touched files;
+`vitest` **113/113** (10 new diagnosis tests).
+
 ## [0.14.45] — 2026-12-08
 
 ### `basePath: '/aicrm'` — a false defect that would have cost someone a day

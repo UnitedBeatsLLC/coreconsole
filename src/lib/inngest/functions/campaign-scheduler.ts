@@ -1,7 +1,11 @@
 import { inngest } from "../client";
 import prisma from "@/lib/db/prisma";
-import { sendEmail } from "@/lib/delivery/resend";
-import { sendSms } from "@/lib/delivery/twilio";
+// One delivery layer. `lib/delivery/` (resend.ts / twilio.ts) were thin mocks that
+// always returned success even with no credentials, which would have written
+// "completed" onto rows for messages that never left the box. `lib/delivery.ts`
+// is the transport workflows already use, and it reports the real provider
+// (resend/twilio vs console fallback) plus a failure reason we can log.
+import { sendMessage } from "@/lib/delivery";
 
 /**
  * Campaign scheduling — the hourly tick and the per-step executor.
@@ -131,10 +135,8 @@ export const campaignStepExecutor = inngest.createFunction(
         return { status: "failed", detail: "execution log vanished after claim" };
       }
 
-      const brokerageId = entry.campaign.tenantId;
-
       try {
-        const outcome = await performStep(entry.campaignStep, entry.lead.contact, brokerageId);
+        const outcome = await performStep(entry.campaignStep, entry.lead.contact);
 
         await prisma.campaignExecutionLog.update({
           where: { id: executionLogId },
@@ -178,16 +180,18 @@ interface ContactBits {
 /**
  * Dispatch one step by its kind.
  *
- * NOTE ON THE DELIVERY LAYERS: `sendEmail` / `sendSms` are the thin provider
- * wrappers in `lib/delivery/`. When those are unconfigured they report failure,
- * which we record faithfully here rather than marking the lead contacted. That
- * is the difference between a dashboard that tracks outreach and one that
- * merely claims to.
+ * NOTE ON THE DELIVERY LAYER: we go through `lib/delivery.ts` rather than the
+ * `lib/delivery/{resend,twilio}.ts` mocks. Those mocks always returned success
+ * even with no credentials, which would have written "completed" onto rows for
+ * messages that never left the box. The unified transport reports the real
+ * provider (resend/twilio vs console fallback) and an error string we record
+ * faithfully here rather than marking the lead contacted. That is the
+ * difference between a dashboard that tracks outreach and one that merely
+ * claims to.
  */
 async function performStep(
   step: { type: string; content: string | null },
-  contact: ContactBits,
-  brokerageId: string
+  contact: ContactBits
 ): Promise<StepOutcome> {
   if (step.type === TYPE_TASK) {
     // A TASK step is a human to-do, not a message. Recording it as done is
@@ -201,16 +205,27 @@ async function performStep(
     if (!contact.email) {
       return { ok: false, reason: "lead has no email address on file" };
     }
-    await sendEmail(contact.email, "A message from your agent", body, brokerageId);
-    return { ok: true, reason: `email queued for ${contact.email}` };
+    const result = await sendMessage(
+      { to: contact.email, subject: "A message from your agent", body },
+      "email"
+    );
+    if (!result.success) {
+      return { ok: false, reason: result.error || "email delivery failed" };
+    }
+    // provider is part of the reason so an operator can see console-mock vs
+    // live delivery without leaving the execution log.
+    return { ok: true, reason: `email sent via ${result.provider} to ${contact.email}` };
   }
 
   if (step.type === "SMS") {
     if (!contact.phone) {
       return { ok: false, reason: "lead has no phone number on file" };
     }
-    await sendSms(contact.phone, body, brokerageId);
-    return { ok: true, reason: `sms queued for ${contact.phone}` };
+    const result = await sendMessage({ to: contact.phone, body }, "sms");
+    if (!result.success) {
+      return { ok: false, reason: result.error || "sms delivery failed" };
+    }
+    return { ok: true, reason: `sms sent via ${result.provider} to ${contact.phone}` };
   }
 
   // Unknown type: fail loudly rather than silently completing. A new step kind

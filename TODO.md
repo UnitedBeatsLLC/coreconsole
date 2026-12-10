@@ -47,16 +47,42 @@
       `[]` and its dispatched event had **no handler**; both are now real. Atomic
       claim prevents double-sends, status is written honestly. Still needs real
       delivery providers before it can actually send (next item).
-- [ ] **SMS/Email delivery providers** — `src/lib/delivery/{resend,twilio}.ts` are
-      placeholders. `resend`, `twilio` are already dependencies; wire the real clients.
-      **This is now the only gap between the scheduler and real sends.** Blocked on
-      credentials (API keys).
 - [x] **Local model bridge** — done in v0.14.25. `src/lib/llm/local-bridge.ts`, an
       OpenAI-compatible HTTP adapter for Hermes Agent / OpenClaw, with a liveness
       probe. Explicit selection now works; auto-routing deliberately still avoids
       them (they are agents, not interchangeable completion endpoints).
+- [ ] **Campaign / workflow execution-log visibility (GHL A4)** — the top unblocked
+      competitor gap. `CampaignExecutionLog` rows already carry honest per-step
+      outcomes (`queued/processing/completed/failed`, `error`, `executedAt`) written
+      by the v0.14.26 scheduler. Missing is the surface: an API route + UI panel in
+      `CampaignManager` (and a dashboard entry) that answers **"why did nothing
+      happen?"** with concrete reasons — paused campaign, lead has no email/phone,
+      delivery provider unconfigured, step skipped, claim lost to another worker.
+      Non-destructive; schema is already in place.
+- [ ] **SMS/Email delivery providers** — `src/lib/delivery/{resend,twilio}.ts` are
+      placeholders. `resend`, `twilio` are already dependencies; wire the real clients.
+      **This is now the only gap between the scheduler and real sends.** Blocked on
+      credentials (API keys).
 
 ## 🟡 P2 — Quality & Polish
+
+### Competitor-synthesis follow-ons (after execution logs)
+
+- [ ] **kvCORE "automated vs manual actions" dashboard card** — single metric: what
+      share of the business runs on automation. Cheap win once the execution-log
+      query exists.
+- [ ] **BoomTown-style operational reporting (R4/R5)** — agent accountability and
+      follow-up compliance views.
+- [ ] **Lead scoring (C10)** and **saved segments (C1)**.
+- [ ] **Unified Inbox density verification vs Follow Up Boss** — measure first, then
+      adjust only where a real information-density gap exists.
+- [ ] **HubSpot-style craft pass** — empty states, contextual tooltips on icon
+      buttons, first-run onboarding. Not new features; makes existing ones legible.
+
+> **Advanced-toggle doctrine:** AI Avatar Video, Investment Calculators + Document
+> Vault, AgentCore Console / Agent Studio, and Lead Map / Foreclosures / Objection
+> Handling stay behind the `advanced` switch. Never delete them; never put them in
+> the standard (parity) view.
 
 - [ ] **Decide what to do with the prototype SPA in `public/`.** Verified 2026-12-08:
       `public/` contains a complete second CRM interface — `index.html` (116 lines),

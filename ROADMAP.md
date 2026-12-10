@@ -69,15 +69,52 @@ Added after the 2026-12-06 audit found the service down, `npm install` failing,
 - [x] **Social OAuth** — Facebook/Instagram/LinkedIn/YouTube/Google Business connect + callback APIs
 - [x] **MCP server** — HyperNexus exposes 10 CRM tools as MCP (Model Context Protocol) for external AI agents
 - [x] **Workflow engine** — conditional if/then automation (the "lead replies yes → Hot" example works)
-- [ ] Local model support: Hermes Agent, OpenClaw connectors (UI present, needs local HTTP bridge)
+- [x] **Local model support: Hermes Agent, OpenClaw connectors** — done v0.14.25.
+      `src/lib/llm/local-bridge.ts` is an OpenAI-compatible HTTP adapter with a liveness
+      probe. Explicit selection works; auto-routing deliberately still avoids them
+      (they are agents, not interchangeable completion endpoints).
 
 ## Phase 3: Marketing Engine (v0.7.x → v0.9.x)
 - [x] Campaign CRUD + drip step sequencing (schema + API + UI)
-- [ ] Campaign **execution scheduler** (cron/timer to send queued steps)
+- [x] Campaign **execution scheduler** — done v0.14.26. Hourly dispatcher with atomic
+      claim (`updateMany` on `status:"queued"`), honest per-step outcomes written to
+      `CampaignExecutionLog`. The remaining gap is real delivery providers (below)
+      and surfacing those logs in the UI (see Phase 3.1).
 - [x] Social OAuth integration framework (connect/disconnect/token storage)
 - [ ] Agentic Content Creator: AI research → copy → media → schedule (needs LLM + social execution wiring)
 - [ ] SMS/Email delivery providers (Twilio, Resend, SendGrid integration)
 - [ ] Custom text-code generation for physical property signs
+
+### Phase 3.1 — Competitor-synthesis gaps (from the 2026-12-09 7-product walkthrough)
+
+Source: Follow Up Boss, kvCORE, GoHighLevel, HubSpot, BoomTown, Wise Agent, LionDesk.
+Canonical matrix lives in `aicrm/docs/PARITY.md` (do not duplicate the catalog here).
+Gaps cluster in **craft** (HubSpot-quality empty states, tooltips, onboarding) and
+**operational reporting** (BoomTown-style accountability).
+
+Priority order:
+
+1. **[P1] GoHighLevel-style execution logs (A4) — "why did nothing happen?"**
+   Schema already exists (`CampaignExecutionLog` in `prisma/schema.prisma`: `queued/
+   processing/completed/failed`, `error`, `executedAt`). The gap is UI/API surfacing:
+   per-campaign / per-lead log view with human-readable skip reasons (paused campaign,
+   no email on lead, unconfigured delivery provider). Wire into `CampaignManager` and
+   the dashboard. This is the top unblocked gap.
+2. **[P2] kvCORE "how much of your business is automated" dashboard card** — share of
+   actions completed by automation vs manual, as a single at-a-glance metric.
+3. **[P2] BoomTown operational reporting (R4/R5)** — agent accountability / follow-up
+   compliance views.
+4. **[P2] Lead scoring (C10)** and **saved segments (C1)**.
+5. **[P2] Unified Inbox density verification vs FUB** — confirm information density
+   parity; adjust layout only where a measured gap exists.
+6. **[P3] HubSpot-style craft pass** — empty states, contextual tooltips, first-run
+   onboarding. Not a feature; it is what makes the existing features legible.
+
+**Advanced-toggle doctrine (do not regress):** four coreconsole-only leads must stay
+behind the `advanced` switch, never deleted and never in the standard view:
+AI Avatar Video, Investment Calculators + Document Vault, AgentCore Console /
+Agent Studio, Lead Map / Foreclosures / Objection Handling. Parity-first UI means the
+standard view matches competitors; differentiators live behind the toggle.
 
 ## Phase 4: Real Estate Deep-Dive (v1.0.x)
 - [x] Property management (MLS-compliant CRUD + UI)
