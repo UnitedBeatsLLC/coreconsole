@@ -94,14 +94,13 @@ Gaps cluster in **craft** (HubSpot-quality empty states, tooltips, onboarding) a
 
 Priority order:
 
-1. **[P1] GoHighLevel-style execution logs (A4) — "why did nothing happen?"**
-   Schema already exists (`CampaignExecutionLog` in `prisma/schema.prisma`: `queued/
-   processing/completed/failed`, `error`, `executedAt`). The gap is UI/API surfacing:
-   per-campaign / per-lead log view with human-readable skip reasons (paused campaign,
-   no email on lead, unconfigured delivery provider). Wire into `CampaignManager` and
-   the dashboard. This is the top unblocked gap.
-2. **[P2] kvCORE "how much of your business is automated" dashboard card** — share of
-   actions completed by automation vs manual, as a single at-a-glance metric.
+1. **[x] GoHighLevel-style execution logs (A4) — "why did nothing happen?"**
+   Done v0.14.46: `/api/campaigns/:id/executions` with diagnosis reasons,
+   enroll API that writes `CampaignExecutionLog`, `CampaignManager` activity
+   panel, real enqueue in `startCampaign`.
+2. **[x] kvCORE "how much of your business is automated" dashboard card**
+   Done v0.14.47: `src/lib/campaigns/automation-share.ts` (unit-tested) +
+   `/api/insights/automation` + Automation Share tab in Growth.
 3. **[P2] BoomTown operational reporting (R4/R5)** — agent accountability / follow-up
    compliance views.
 4. **[P2] Lead scoring (C10)** and **saved segments (C1)**.

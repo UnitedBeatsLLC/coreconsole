@@ -51,14 +51,12 @@
       OpenAI-compatible HTTP adapter for Hermes Agent / OpenClaw, with a liveness
       probe. Explicit selection now works; auto-routing deliberately still avoids
       them (they are agents, not interchangeable completion endpoints).
-- [ ] **Campaign / workflow execution-log visibility (GHL A4)** — the top unblocked
-      competitor gap. `CampaignExecutionLog` rows already carry honest per-step
-      outcomes (`queued/processing/completed/failed`, `error`, `executedAt`) written
-      by the v0.14.26 scheduler. Missing is the surface: an API route + UI panel in
-      `CampaignManager` (and a dashboard entry) that answers **"why did nothing
-      happen?"** with concrete reasons — paused campaign, lead has no email/phone,
-      delivery provider unconfigured, step skipped, claim lost to another worker.
-      Non-destructive; schema is already in place.
+- [x] **Campaign / workflow execution-log visibility (GHL A4)** — done in v0.14.46.
+      API `/api/campaigns/:id/executions` (log + summary + human-readable
+      diagnosis reasons), enroll API that actually creates `CampaignExecutionLog`
+      rows, `CampaignManager` Activity panel rewritten to the real schema
+      contract, `startCampaign` really enqueues. Diagnosis surfaces paused
+      campaign / no enrollments / mock delivery / waiting-on-scheduler.
 - [ ] **SMS/Email delivery providers** — `src/lib/delivery/{resend,twilio}.ts` are
       placeholders. `resend`, `twilio` are already dependencies; wire the real clients.
       **This is now the only gap between the scheduler and real sends.** Blocked on
@@ -68,9 +66,10 @@
 
 ### Competitor-synthesis follow-ons (after execution logs)
 
-- [ ] **kvCORE "automated vs manual actions" dashboard card** — single metric: what
-      share of the business runs on automation. Cheap win once the execution-log
-      query exists.
+- [x] **kvCORE "automated vs manual actions" dashboard card** — done in v0.14.47.
+      `computeAutomationShare` (unit-tested) + `/api/insights/automation` +
+      Automation Share tab in Growth. Buckets stay honest: completed
+      `CampaignExecutionLog` vs completed `Task` only.
 - [ ] **BoomTown-style operational reporting (R4/R5)** — agent accountability and
       follow-up compliance views.
 - [ ] **Lead scoring (C10)** and **saved segments (C1)**.

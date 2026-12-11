@@ -8,6 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > verification runs recorded at the time, so the log is complete rather than
 > quietly skipping three releases.
 
+## [0.14.47] — 2026-12-11
+
+### kvCORE automation-share dashboard card
+
+Single at-a-glance metric answering "how much of your business is automated":
+share of **completed** work the campaign scheduler finished versus work a human
+marked complete. Definition is unit-tested in `src/lib/campaigns/automation-share.ts`
+and deliberately narrow — completed `CampaignExecutionLog` vs completed `Task` only.
+Activity/Communication have no `source` column, so folding them in would invent a
+split the schema does not record.
+
+- `src/lib/campaigns/automation-share.ts` + 8 tests
+- `GET /api/insights/automation?days=` (session-tenant scoped, window 1–365)
+- `AutomationShareCard` + Growth → Automation Share tab in `DashboardShell`
+- Empty state reports `null` share (not 0%) when nothing has completed
+
 ## [0.14.46] — 2026-12-10
 
 ### Campaign execution logs (GHL parity gap A4) — "why did nothing happen?"

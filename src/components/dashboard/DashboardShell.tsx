@@ -94,6 +94,7 @@ const SocialStudio = lazy(() => import('@/components/SocialStudio'));
 const ListingStatusPanel = lazy(() => import('@/components/ListingStatusPanel'));
 const WorkflowBuilder = lazy(() => import('@/components/WorkflowBuilder'));
 const WorkflowManager = lazy(() => import('@/components/WorkflowManager'));
+const AutomationShareCard = lazy(() => import('@/components/AutomationShareCard'));
 
 // AI & Automation
 const ModelManager = lazy(() => import('@/components/ModelManager'));
@@ -181,6 +182,13 @@ const SECTIONS: Section[] = [
     rationale:
       'Everything that generates and nurtures demand: campaigns, funnels, social and the automation that runs them.',
     tabs: [
+      {
+        id: 'automation-share',
+        label: 'Automation Share',
+        description:
+          'One number: how much of your completed work the campaign scheduler finished versus work you did by hand.',
+        component: AutomationShareCard,
+      },
       {
         id: 'campaigns',
         label: 'Campaigns',

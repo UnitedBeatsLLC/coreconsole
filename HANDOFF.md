@@ -1,9 +1,24 @@
 
 ---
 
-# HANDOFF — 2026-12-10 (Session 10) — v0.14.46 — campaign execution logs + the prisma-is-copied root bug
+# HANDOFF — 2026-12-10 (Session 10) — v0.14.46 → v0.14.47 — campaign execution logs + the prisma-is-copied root bug
 
 Supersedes Session 9 below. Read this first.
+
+## v0.14.47 addendum — kvCORE automation share
+
+Shipped the next unblocked Phase 3.1 gap: a single "how much of your business is
+automated" metric. Definition is deliberately narrow and unit-tested
+(`src/lib/campaigns/automation-share.ts`): completed `CampaignExecutionLog` vs
+completed `Task` only. Activity/Communication have no `source` column — folding
+them in would invent a split the schema does not record. `null` share (not 0%)
+when nothing has completed.
+
+- `GET /api/insights/automation?days=` (1–365 window)
+- `AutomationShareCard` + Growth → Automation Share tab
+- Browser-verified: card shows the same numbers as the API; CampaignManager
+  Activity panel renders diagnosis (`WAITING_SCHEDULER` + `DELIVERY_MOCK`) and
+  the execution table.
 
 ## P0 that recurred: empty SQLite under `.next/standalone`
 
